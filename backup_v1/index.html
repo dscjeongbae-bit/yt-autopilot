@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>YT Autopilot</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surface:#161b22;--raised:#21262d;
+  --border:#30363d;--mid:#484f58;
+  --hi:#e6edf3;--text:#c9d1d9;--lo:#adbac7;--mute:#768390;
+  --red:#f85149;--blue:#388bfd;--bluelo:#79c0ff;
+  --purple:#d2a8ff;--green:#56d364;--amber:#e3b341;
+  --font:'Malgun Gothic','맑은 고딕',sans-serif;
+  --mono:'Consolas',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--hi);overflow:hidden;height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--raised);border-radius:4px}
+button{font-family:var(--font);cursor:pointer}
+input,select,textarea{font-family:var(--font);outline:none}
+
+#app{display:flex;height:100vh;overflow:hidden}
+#sidebar{width:220px;background:#0d1117;border-right:1px solid #30363d;display:flex;flex-direction:column;flex-shrink:0}
+#main{flex:1;overflow:hidden;display:flex;flex-direction:column}
+
+.logo{padding:18px 16px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10}
+.logo-icon{width:34px;height:34px;border-radius:9px;flex-shrink:0;background:linear-gradient(135deg,#ef4444,#b91c1c);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 16px #ef444455}
+.logo-name{font-size:13px;font-weight:700;letter-spacing:.3px;color:var(--hi)}
+.logo-sub{font-size:10px;color:var(--mute);margin-top:1px}
+
+/* 채널 선택기 */
+.ch-switcher{margin:10px 12px;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+.ch-tab{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;transition:all .13s;background:transparent;border:none;width:100%;text-align:left;font-family:var(--font)}
+.ch-tab.active{background:var(--raised)}
+.ch-tab:hover:not(.active){background:#161b22}
+.ch-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ch-name{font-size:12px;font-weight:600;color:var(--hi)}
+.ch-status{font-size:10px;color:var(--mute)}
+.ch-divider{height:1px;background:var(--border)}
+
+nav{flex:1;padding:8px 10px;overflow-y:auto}
+.nav-btn{width:100%;display:flex;align-items:center;gap:10;padding:9px 12px;border-radius:8px;border:none;background:transparent;color:#adbac7;font-size:13px;margin-bottom:2px;transition:all .13s;text-align:left}
+.nav-btn:hover{background:var(--raised);color:var(--hi)}
+.nav-btn.active{background:var(--raised);color:var(--hi);font-weight:600}
+.nav-icon{font-size:15px;width:18px;text-align:center}
+.nav-dot{margin-left:auto;width:3px;height:14px;background:var(--bluelo);border-radius:2px;box-shadow:0 0 8px var(--bluelo)}
+.sidebar-user{padding:12px 16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10}
+.avatar{width:30px;height:30px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+
+.page{height:100%;overflow-y:auto;padding:24px 28px 40px;display:none}
+.page.active{display:block}
+.page-title{font-size:21px;font-weight:800;letter-spacing:-.3px;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--lo);margin-bottom:20px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:8px;border:none;font-size:13px;font-weight:600;transition:all .15s;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-blue{background:linear-gradient(135deg,var(--blue),#2563eb);color:#fff;box-shadow:0 0 18px #3b82f635}
+.btn-blue:hover:not(:disabled){box-shadow:0 0 26px #3b82f660;transform:translateY(-1px)}
+.btn-red{background:linear-gradient(135deg,var(--red),#dc2626);color:#fff;box-shadow:0 0 18px #ef444435}
+.btn-red:hover:not(:disabled){box-shadow:0 0 26px #ef444460;transform:translateY(-1px)}
+.btn-ghost{background:var(--raised);color:var(--text);border:1px solid var(--mid)}
+.btn-ghost:hover:not(:disabled){background:var(--mid);color:var(--hi)}
+.btn-green{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff}
+.btn-sm{padding:6px 12px;font-size:12px}
+
+.input{width:100%;background:var(--bg);border:1px solid var(--mid);border-radius:8px;padding:9px 13px;color:var(--hi);font-size:13px;transition:border-color .15s}
+.input:focus{border-color:var(--blue)}
+.input::placeholder{color:var(--lo)}
+.input-mono{font-family:var(--mono)}
+
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:5px;font-size:11px;font-weight:700}
+.badge-green{background:#052e16;color:#4ade80;border:1px solid #166534}
+.badge-red{background:#450a0a;color:#fca5a5;border:1px solid #7f1d1d}
+.badge-blue{background:#0c1a3a;color:#93c5fd;border:1px solid #1e3a6e}
+.badge-amber{background:#2d1a00;color:#fcd34d;border:1px solid #78350f}
+
+.progress-track{background:var(--raised);border-radius:4px;height:6px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.log{background:#030712;border:1px solid var(--border);border-radius:10px;padding:13px;font-family:var(--mono);font-size:12px;max-height:160px;overflow-y:auto;margin:10px 0}
+.log-line{margin-bottom:3px;line-height:1.6;color:var(--text)}
+.log-ok{color:#4ade80}.log-err{color:#fca5a5}.log-info{color:var(--bluelo)}
+.log-ts{color:var(--mute);margin-right:8px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.section-label{font-size:11px;font-weight:700;color:var(--lo);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{padding:10px 16px;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--lo);font-size:13px;cursor:pointer;font-family:var(--font);transition:all .13s}
+.tab:hover{color:var(--text)}
+.tab.active{border-bottom-color:var(--blue);color:var(--bluelo);font-weight:600}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .3s ease forwards}
+
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.stat-icon{font-size:22px;margin-bottom:10px}
+.stat-val{font-size:20px;font-weight:800;margin-bottom:3px}
+.stat-lbl{font-size:12px;color:#adbac7}
+
+.video-row{display:flex;align-items:center;gap:13px;padding:11px 15px;border-radius:10px;background:var(--surface);border:1px solid var(--border);margin-bottom:8px;transition:border-color .13s}
+.video-row:hover{border-color:var(--mid)}
+.video-rank{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.video-title{color:var(--hi);font-size:13px;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.video-meta{color:var(--mute);font-size:11px}
+.video-stats{display:flex;gap:18px;flex-shrink:0}
+.vstat{text-align:right}
+.vstat-val{font-size:13px;font-weight:700;margin-bottom:1px}
+.vstat-lbl{font-size:10px;color:var(--mute)}
+
+.score-ring{width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
+.score-inner{width:62px;height:62px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;flex-direction:column}
+.action-row{display:flex;gap:12px;padding:11px 13px;border-radius:8px;background:#0a0f1e;margin-bottom:8px;align-items:flex-start}
+.insight-box{background:#0a0f1e;border-radius:8px;padding:12px 14px}
+.tag-pill{background:var(--raised);color:#93c5fd;border:1px solid #1e3a6e;border-radius:6px;padding:3px 9px;font-size:12px;font-family:var(--mono)}
+
+.settings-section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:14px}
+.settings-title{font-size:14px;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+.field-label{font-size:13px;font-weight:600;color:var(--hi);margin-bottom:4px;display:block}
+.field-desc{font-size:12px;color:var(--lo);margin-bottom:7px}
+.field{margin-bottom:16px}
+.hint-box{background:#0c1a3a;border:1px solid #1e3a6e;border-radius:8px;padding:11px 13px;color:#93c5fd;font-size:12px;line-height:1.7;margin-bottom:14px}
+.conn-ok{background:#052e16;border:1px solid #166534;border-radius:10px;padding:13px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+
+/* 영상 제작 단계 */
+.step-pill{padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600;color:var(--mute);background:var(--surface);border:1px solid var(--border);cursor:pointer;transition:all .15s;white-space:nowrap}
+.step-pill.active{background:#0c1a3a;color:#79c0ff;border-color:#1e3a6e}
+.step-pill.done{background:#052e16;color:#56d364;border-color:#166534}
+.step-arrow{color:var(--mute);font-size:16px;padding:0 4px}
+.idea-card{background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:13px 15px;cursor:pointer;transition:all .13s}
+.idea-card:hover{border-color:#388bfd}
+.idea-card.selected{border-color:#388bfd;background:#0c1a3a}
+.seg-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 15px}
+.voice-card{background:var(--surface);border:2px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;transition:all .13s}
+.voice-card:hover{border-color:#8b5cf6}
+.voice-card.selected{border-color:#8b5cf6;background:#1e0a3c}
+.step-badge{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.step-badge.done{background:#052e16;color:#56d364;border:1px solid #166534}
+.step-badge.active{background:#0c1a3a;color:#79c0ff;border:1px solid #1e3a6e;animation:pulse 1.5s infinite}
+.step-badge.wait{background:var(--raised);color:var(--mute);border:1px solid var(--border)}
+.btn-green{background:#166534;color:#bbf7d0;border:1px solid #166534}.btn-green:hover{background:#15803d}
+
+/* 채널 카드 (설정 페이지) */
+.ch-config-card{border:2px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:12px;transition:border-color .15s}
+.ch-config-card.active-ch{border-color:#388bfd}
+.ch-config-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ch-indicator{display:flex;align-items:center;gap:8px}
+.ch-color{width:10px;height:10px;border-radius:50%}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ── 사이드바 ─────────────────────────────── -->
+<div id="sidebar">
+  <div class="logo">
+    <div class="logo-icon">▶</div>
+    <div>
+      <div class="logo-name">YT AUTOPILOT</div>
+      <div class="logo-sub">사내 전용 v1.1</div>
+    </div>
+  </div>
+
+  <!-- 채널 전환기 -->
+  <div style="padding:10px 12px 0">
+    <div style="font-size:10px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px">채널 선택</div>
+    <div class="ch-switcher">
+      <button class="ch-tab active" id="chTab0" onclick="switchChannel(0)">
+        <div class="ch-dot" id="chDot0" style="background:#ef4444"></div>
+        <div>
+          <div class="ch-name" id="chTabName0">채널 A</div>
+          <div class="ch-status" id="chTabStatus0">연결 안됨</div>
+        </div>
+      </button>
+      <div class="ch-divider"></div>
+      <button class="ch-tab" id="chTab1" onclick="switchChannel(1)">
+        <div class="ch-dot" id="chDot1" style="background:#388bfd"></div>
+        <div>
+          <div class="ch-name" id="chTabName1">채널 B</div>
+          <div class="ch-status" id="chTabStatus1">연결 안됨</div>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <nav style="margin-top:6px">
+    <button class="nav-btn active" data-page="dashboard"><span class="nav-icon">⬡</span>대시보드<div class="nav-dot" style="display:none"></div></button>
+    <button class="nav-btn" data-page="analyze"><span class="nav-icon">◎</span>채널 분석</button>
+    <button class="nav-btn" data-page="plan"><span class="nav-icon">◉</span>콘텐츠 기획</button>
+    <button class="nav-btn" data-page="produce"><span class="nav-icon">▶</span>영상 제작</button>
+    <button class="nav-btn" data-page="upload"><span class="nav-icon">◫</span>작업 관리</button>
+    <button class="nav-btn" data-page="settings"><span class="nav-icon">⚙</span>설정</button>
+  </nav>
+
+  <div class="sidebar-user">
+    <div class="avatar">관</div>
+    <div>
+      <div style="color:#cbd5e1;font-size:12px;font-weight:600">관리자</div>
+      <div style="color:var(--mute);font-size:10px">마케팅팀</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 메인 ─────────────────────────────────── -->
+<div id="main">
+
+  <!-- 대시보드 -->
+  <div id="page-dashboard" class="page active">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <div class="page-title">대시보드</div>
+      <div id="dashChBadge" style="display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 12px">
+        <div id="dashChDot" style="width:8px;height:8px;border-radius:50%;background:#ef4444"></div>
+        <span id="dashChLabel" style="font-size:12px;font-weight:600;color:var(--hi)">채널 A</span>
+      </div>
+    </div>
+    <div id="dashSub" class="page-sub">설정에서 YouTube 채널을 연결하세요</div>
+
+    <div id="noConnBanner" style="background:#1c0808;border:1px solid #7f1d1d;border-radius:12px;padding:14px 20px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="color:#fca5a5;font-weight:700;font-size:13px;margin-bottom:2px">⚠️ 현재 채널이 연결되지 않았습니다</div>
+        <div style="color:#7f1d1d;font-size:12px">설정에서 Google 계정을 인증해주세요</div>
+      </div>
+      <button class="btn btn-red btn-sm" onclick="goPage('settings')">연결하기 →</button>
+    </div>
+
+    <div class="grid4" style="margin-bottom:20px">
+      <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-val" id="dSubs" style="color:var(--bluelo)">—</div><div class="stat-lbl">구독자</div></div>
+      <div class="stat-card"><div class="stat-icon">👁</div><div class="stat-val" id="dViews" style="color:#d2a8ff">—</div><div class="stat-lbl">총 조회수</div></div>
+      <div class="stat-card"><div class="stat-icon">🎬</div><div class="stat-val" id="dVids" style="color:#56d364">—</div><div class="stat-lbl">영상 수</div></div>
+      <div class="stat-card"><div class="stat-icon">⚡</div><div class="stat-val" id="dStatus" style="color:var(--amber)">미실행</div><div class="stat-lbl">분석 상태</div></div>
+    </div>
+
+    <!-- 두 채널 비교 카드 -->
+    <div class="section-label">채널 비교</div>
+    <div class="grid2" style="margin-bottom:18px">
+      <div class="card" id="compareA" style="border-left:3px solid #ef4444">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+          <div style="width:10px;height:10px;border-radius:50%;background:#ef4444"></div>
+          <span id="compareNameA" style="font-size:13px;font-weight:700">채널 A</span>
+          <span id="compareBadgeA" class="badge badge-red" style="margin-left:auto">미연결</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><div id="cSubsA" style="font-size:16px;font-weight:800;color:var(--bluelo)">—</div><div style="font-size:11px;color:var(--mute)">구독자</div></div>
+          <div><div id="cViewsA" style="font-size:16px;font-weight:800;color:#d2a8ff">—</div><div style="font-size:11px;color:var(--mute)">조회수</div></div>
+        </div>
+      </div>
+      <div class="card" id="compareB" style="border-left:3px solid #388bfd">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+          <div style="width:10px;height:10px;border-radius:50%;background:#388bfd"></div>
+          <span id="compareNameB" style="font-size:13px;font-weight:700">채널 B</span>
+          <span id="compareBadgeB" class="badge badge-red" style="margin-left:auto">미연결</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><div id="cSubsB" style="font-size:16px;font-weight:800;color:var(--bluelo)">—</div><div style="font-size:11px;color:var(--mute)">구독자</div></div>
+          <div><div id="cViewsB" style="font-size:16px;font-weight:800;color:#d2a8ff">—</div><div style="font-size:11px;color:var(--mute)">조회수</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">빠른 실행</div>
+    <div class="grid2">
+      <button onclick="goPage('analyze')" class="card" style="display:flex;align-items:center;gap:14px;border:none;cursor:pointer;text-align:left;transition:border-color .15s" onmouseover="this.style.borderColor='#388bfd'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="width:42px;height:42px;border-radius:10px;background:#0c1a3a;border:1px solid #1e3a6e;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--blue);flex-shrink:0">◎</div>
+        <div><div style="color:var(--hi);font-size:14px;font-weight:600;margin-bottom:3px">채널 분석 실행</div><div style="color:var(--lo);font-size:12px">현재 선택된 채널을 분석합니다</div></div>
+      </button>
+      <button onclick="goPage('settings')" class="card" style="display:flex;align-items:center;gap:14px;border:none;cursor:pointer;text-align:left;transition:border-color .15s" onmouseover="this.style.borderColor='#d2a8ff'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="width:42px;height:42px;border-radius:10px;background:#1e0a3c;border:1px solid #4c1d95;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--purple);flex-shrink:0">⚙</div>
+        <div><div style="color:var(--hi);font-size:14px;font-weight:600;margin-bottom:3px">채널 연결 설정</div><div style="color:var(--lo);font-size:12px">YouTube 채널 A/B 연동</div></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- 채널 분석 -->
+  <div id="page-analyze" class="page" style="display:none;flex-direction:column;padding:0">
+    <div style="padding:22px 28px 0;flex-shrink:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div>
+          <div class="page-title">◎ 채널 분석</div>
+          <div style="font-size:13px;color:var(--lo)">YouTube API + Claude AI로 채널을 심층 분석합니다</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <!-- 채널 선택 드롭다운 -->
+          <select id="analyzeChSelect" class="input" style="width:140px;padding:8px 12px;font-size:13px;cursor:pointer" onchange="onAnalyzeChChange()">
+            <option value="0">📺 채널 A</option>
+            <option value="1">📺 채널 B</option>
+          </select>
+          <button id="btnAnalyze" class="btn btn-blue" onclick="runAnalysis()">◎ 분석 시작</button>
+        </div>
+      </div>
+
+      <div id="analyzeProgress" style="display:none;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--lo);margin-bottom:5px">
+          <span id="progressLabel">준비 중...</span><span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill" style="width:0%;background:var(--blue);box-shadow:0 0 8px #3b82f688"></div>
+        </div>
+      </div>
+      <div id="analyzeLog" class="log" style="display:none"></div>
+      <div id="analyzeErr" style="display:none;background:#450a0a;border:1px solid #7f1d1d;border-radius:8px;padding:10px 14px;color:#fca5a5;font-size:13px;margin-bottom:10px"></div>
+    </div>
+
+    <div id="analyzeTabs" style="display:none;padding:0 28px;border-bottom:1px solid var(--border);flex-shrink:0">
+      <div class="tabs" style="margin-bottom:0">
+        <button class="tab active" onclick="switchTab('report')">📊 AI 리포트</button>
+        <button class="tab" onclick="switchTab('videos')">🎬 영상 목록</button>
+        <button class="tab" onclick="switchTab('stats')">📈 통계</button>
+      </div>
+    </div>
+    <div id="analyzeContent" style="flex:1;overflow-y:auto;padding:16px 28px 32px;display:none">
+      <div id="tabReport"></div>
+      <div id="tabVideos" style="display:none"></div>
+      <div id="tabStats" style="display:none"></div>
+    </div>
+    <div id="analyzeIdle" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+      <div style="font-size:56px;opacity:.15">◎</div>
+      <div style="font-size:16px;font-weight:600;color:var(--lo)">채널 분석 준비됨</div>
+      <div style="font-size:13px;color:var(--mute);text-align:center;line-height:1.7">채널을 선택하고 "분석 시작" 버튼을 클릭하세요</div>
+    </div>
+  </div>
+
+  <!-- 콘텐츠 기획 페이지 -->
+  <div id="page-plan" class="page" style="display:none;flex-direction:column;padding:0">
+    <div style="padding:22px 28px 0;flex-shrink:0">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px">
+        <div>
+          <div class="page-title">◉ 콘텐츠 기획</div>
+          <div style="font-size:13px;color:var(--lo)">보유 자료 + 채널 분석 결과를 토대로 AI가 영상 아이디어를 제안합니다</div>
+        </div>
+        <button id="btnPlan" class="btn btn-blue" onclick="runPlan()">✨ AI 기획 시작</button>
+      </div>
+
+
+
+      <div style="display:flex;gap:10px;margin-bottom:12px">
+        <select id="planChSelect" class="input" style="width:140px;padding:8px 12px;font-size:13px">
+          <option value="0">📺 채널 A</option>
+          <option value="1">📺 채널 B</option>
+        </select>
+        <input id="planRequest" class="input" style="flex:1" placeholder="예: 제품 소개 영상 5개 아이디어, 또는 빈칸으로 두면 자동 분석"/>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;padding:14px 18px">
+        <div style="font-size:13px;font-weight:700;color:var(--hi);margin-bottom:12px">⚙️ 영상 기본 설정</div>
+        <div class="field" style="margin-bottom:12px">
+          <label class="field-label">타겟 시청자</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" id="planTargets">
+            <label style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--mid);cursor:pointer;font-size:13px;background:var(--raised)"><input type="checkbox" value="10대" style="accent-color:var(--blue)"> 10대</label>
+            <label style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--mid);cursor:pointer;font-size:13px;background:var(--raised)"><input type="checkbox" value="20대" checked style="accent-color:var(--blue)"> 20대</label>
+            <label style="display:flex;align-items:center;gap=6px;padding:7px 14px;border-radius:8px;border:1px solid var(--mid);cursor:pointer;font-size:13px;background:var(--raised)"><input type="checkbox" value="30대" checked style="accent-color:var(--blue)"> 30대</label>
+            <label style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--mid);cursor:pointer;font-size:13px;background:var(--raised)"><input type="checkbox" value="40대" style="accent-color:var(--blue)"> 40대</label>
+            <label style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--mid);cursor:pointer;font-size:13px;background:var(--raised)"><input type="checkbox" value="50대이상" style="accent-color:var(--blue)"> 50대이상</label>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="field" style="margin-bottom:0">
+            <label class="field-label">영상 길이</label>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <input id="planDurNum" type="number" class="input" style="width:90px" value="60" min="5" max="3600"/>
+              <select id="planDurUnit" class="input" style="width:80px;padding:9px 10px">
+                <option value="sec">초</option>
+                <option value="min">분</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label class="field-label">영상 규격</label>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <label id="planRatioLbl_169" onclick="selectPlanRatio('16:9')" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;border-radius:8px;border:2px solid var(--blue);cursor:pointer;font-size:12px;font-weight:600;background:#0c1a3a">
+                <input type="radio" name="planRatio" value="16:9" checked style="accent-color:var(--blue)">
+                <span>16:9</span><span style="font-size:10px;color:var(--mute)">유튜브</span>
+              </label>
+              <label id="planRatioLbl_916" onclick="selectPlanRatio('9:16')" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;border-radius:8px;border:2px solid var(--mid);cursor:pointer;font-size:12px;font-weight:600;background:var(--raised)">
+                <input type="radio" name="planRatio" value="9:16" style="accent-color:var(--blue)">
+                <span>9:16</span><span style="font-size:10px;color:var(--mute)">쇼츠/릴스</span>
+              </label>
+              <label id="planRatioLbl_45" onclick="selectPlanRatio('4:5')" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;border-radius:8px;border:2px solid var(--mid);cursor:pointer;font-size:12px;font-weight:600;background:var(--raised)">
+                <input type="radio" name="planRatio" value="4:5" style="accent-color:var(--blue)">
+                <span>4:5</span><span style="font-size:10px;color:var(--mute)">인스타</span>
+              </label>
+              <label id="planRatioLbl_11" onclick="selectPlanRatio('1:1')" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;border-radius:8px;border:2px solid var(--mid);cursor:pointer;font-size:12px;font-weight:600;background:var(--raised)">
+                <input type="radio" name="planRatio" value="1:1" style="accent-color:var(--blue)">
+                <span>1:1</span><span style="font-size:10px;color:var(--mute)">정방형</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="planProgress" style="display:none;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--lo);margin-bottom:5px">
+          <span id="planProgressLabel">AI 분석 중...</span><span id="planProgressPct">0%</span>
+        </div>
+        <div class="progress-track"><div id="planProgressFill" class="progress-fill" style="width:0%;background:#8b5cf6;box-shadow:0 0 8px #8b5cf688"></div></div>
+      </div>
+      <div id="planErr" style="display:none;background:#450a0a;border:1px solid #7f1d1d;border-radius:8px;padding:10px 14px;color:#fca5a5;font-size:13px;margin-bottom:10px"></div>
+    </div>
+
+    <div id="planIdle" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+      <div style="font-size:56px;opacity:.15">◉</div>
+      <div style="font-size:16px;font-weight:600;color:var(--lo)">AI 콘텐츠 기획</div>
+      <div style="font-size:13px;color:var(--mute);text-align:center;line-height:1.7">채널·타겟·영상규격을 설정한 후<br>"AI 기획 시작" 버튼을 클릭하세요</div>
+    </div>
+
+    <div id="planResult" style="display:none;flex:1;overflow-y:auto;padding:16px 28px 32px"></div>
+  </div>
+  <!-- 영상 제작 페이지 (7단계 플로우) -->
+  <div id="page-produce" class="page" style="display:none;flex-direction:column;padding:0">
+    <div style="padding:22px 28px 0;flex-shrink:0">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px">
+        <div>
+          <div class="page-title">▶ 영상 제작</div>
+          <div style="font-size:13px;color:var(--lo)">주제 입력부터 완성 영상까지 AI 풀자동 제작</div>
+        </div>
+      </div>
+      <!-- 7단계 표시 -->
+      <div style="display:flex;align-items:center;gap:0;margin-bottom:18px;overflow-x:auto;padding-bottom:2px;flex-wrap:nowrap">
+        <div class="step-pill active" id="stepPill1">① 기본설정</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill2">② 자료폴더</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill3">③ 기획·스크립트</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill4">④ 음성·오디오</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill5">⑤ 시각리소스</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill6">⑥ 편집·합성</div>
+        <div class="step-arrow">›</div>
+        <div class="step-pill" id="stepPill7">⑦ 완료</div>
+      </div>
+    </div>
+
+    <div style="flex:1;overflow-y:auto;padding:0 28px 32px">
+
+      <!-- STEP 1: 영상 기본 설정 -->
+      <div id="produceStep1">
+        <div class="card" style="margin-bottom:14px">
+          <div style="font-size:14px;font-weight:700;margin-bottom:16px">🎯 영상 기본 설정</div>
+
+          <div class="field">
+            <label class="field-label">영상 주제 <span style="color:var(--red)">*</span></label>
+            <div class="field-desc">어떤 내용의 영상인지 구체적으로 입력하세요 (필수)</div>
+            <input id="p1Topic" class="input" placeholder="예: 신제품 보습 크림 효능과 사용법 소개" oninput="checkStep1()"/>
+            <div id="p1TopicErr" style="display:none;color:var(--red);font-size:12px;margin-top:4px">⚠️ 영상 주제는 필수입니다</div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">영상 목적</label>
+            <input id="p1Purpose" class="input" placeholder="예: 브랜드 인지도 향상, 제품 판매, 구독자 확보"/>
+          </div>
+
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-size:12px;color:var(--mute)">* 영상 주제는 필수입니다</div>
+          <button id="btnStep1Next" class="btn btn-blue" onclick="step1Next()">자료 폴더 지정 →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: 자료 폴더 지정 -->
+      <div id="produceStep2" style="display:none">
+        <div class="card" style="margin-bottom:14px">
+          <div style="font-size:14px;font-weight:700;margin-bottom:4px">📁 자료 폴더 지정 <span style="font-size:12px;font-weight:400;color:var(--mute)">(선택사항)</span></div>
+          <div style="font-size:13px;color:var(--lo);margin-bottom:16px">이미지·영상·문서 폴더를 지정하면 Claude Vision으로 완전 분석 후 기획에 활용합니다. 없으면 AI가 모든 시각 자료를 생성합니다.</div>
+
+          <div id="p2FolderEmpty" style="text-align:center;padding:24px;border:2px dashed var(--border);border-radius:10px">
+            <div style="font-size:36px;margin-bottom:8px">📂</div>
+            <div style="font-size:13px;color:var(--lo);margin-bottom:12px">자료 폴더를 선택하거나 건너뛰세요</div>
+            <button class="btn btn-ghost" onclick="selectP2Folder()">📁 폴더 선택</button>
+          </div>
+
+          <div id="p2FolderSelected" style="display:none">
+            <div style="background:var(--raised);border-radius:8px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div style="flex:1;min-width:0">
+                <div style="font-size:12px;font-weight:700;color:var(--green)">✅ 폴더 지정됨</div>
+                <div id="p2FolderPath" style="font-size:12px;font-family:var(--mono);color:var(--bluelo);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+                <div id="p2FolderStats" style="font-size:11px;color:var(--mute);margin-top:2px"></div>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="clearP2Folder()">변경</button>
+            </div>
+            <div id="p2AnalyzeBar" style="display:none;margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--lo);margin-bottom:5px">
+                <span id="p2AnalyzeLabel">분석 중...</span><span id="p2AnalyzePct">0%</span>
+              </div>
+              <div class="progress-track"><div id="p2AnalyzeFill" class="progress-fill" style="width:0%;background:#8b5cf6;transition:width .3s"></div></div>
+            </div>
+            <div id="p2IndexStatus" style="display:none;padding:10px 14px;background:#052e16;border:1px solid #166534;border-radius:8px;font-size:12px;color:#4ade80;margin-bottom:10px"></div>
+            <div style="display:flex;gap:8px">
+              <button id="p2BtnAnalyze" class="btn btn-blue btn-sm" onclick="analyzeP2Folder(false)">🔍 Claude Vision 분석</button>
+              <button class="btn btn-ghost btn-sm" onclick="analyzeP2Folder(true)">🔄 재분석</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:14px">
+          <button class="btn btn-ghost" onclick="goProduceStep(1)">← 이전</button>
+          <button class="btn btn-blue" onclick="step2Next()">기획·스크립트 생성 →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: 기획·스크립트 -->
+      <div id="produceStep3" style="display:none">
+        <!-- 생성 중 뷰 -->
+        <div id="p3Generating" style="text-align:center;padding:48px 0">
+          <div style="font-size:52px;margin-bottom:16px">🧠</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:8px;color:var(--hi)">AI 기획 및 스크립트 작성 중...</div>
+          <div style="font-size:13px;color:var(--mute);margin-bottom:20px" id="p3GenStatus">Claude가 유사 인기 콘텐츠를 참고해 스크립트 2개를 작성하고 있습니다 (20~40초)</div>
+          <div class="progress-track" style="max-width:400px;margin:0 auto">
+            <div id="p3GenFill" class="progress-fill" style="width:0%;background:#8b5cf6;box-shadow:0 0 8px #8b5cf688;transition:width 2s ease"></div>
+          </div>
+        </div>
+
+        <!-- 스크립트 선택 뷰 -->
+        <div id="p3Scripts" style="display:none">
+          <div style="font-size:14px;font-weight:700;margin-bottom:4px">📝 스크립트 2개 생성 완료 — 1개를 선택하세요</div>
+          <div style="font-size:13px;color:var(--lo);margin-bottom:14px">클릭하여 선택 후 하단에서 편집 및 승인하세요</div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px" id="p3ScriptCards"></div>
+
+          <!-- 선택된 스크립트 편집 -->
+          <div id="p3ScriptDetail" style="display:none">
+            <div class="card" style="margin-bottom:12px;border-color:var(--blue)">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <div style="font-size:14px;font-weight:700;color:var(--bluelo)">✅ 선택된 스크립트</div>
+                <button class="btn btn-ghost btn-sm" onclick="regenScripts()">🔄 재생성</button>
+              </div>
+              <div class="field">
+                <label class="field-label">영상 제목</label>
+                <input id="p3Title" class="input" style="font-size:14px;font-weight:600"/>
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label class="field-label">YouTube 설명</label>
+                <textarea id="p3Desc" class="input" rows="2" style="resize:vertical;font-size:12px"></textarea>
+              </div>
+            </div>
+
+            <div id="p3SegmentList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px"></div>
+
+            <!-- 음성 설정 -->
+            <div class="card" style="margin-bottom:14px">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <div style="font-size:14px;font-weight:700">🎙 음성 선택 (Google TTS / Edge TTS)</div>
+                <button class="btn btn-ghost btn-sm" onclick="loadVoices()">🔄 목록 불러오기</button>
+              </div>
+              <div id="voiceLangFilter" style="display:none"></div>
+              <div id="voiceLoading" style="color:var(--mute);font-size:13px;text-align:center;padding:16px;display:none">⏳ 음성 목록 불러오는 중...</div>
+              <div id="voiceList" style="display:none"></div>
+              <div id="voiceErr" style="display:none;color:#fca5a5;font-size:13px;padding:10px;background:#450a0a;border-radius:8px"></div>
+              <div id="voiceReady" style="text-align:center;padding:14px;color:var(--mute);font-size:13px">위 🔄 버튼을 눌러 음성 목록을 불러오세요</div>
+            </div>
+
+            <!-- 수전/설치 참고 이미지 -->
+            <div class="card" style="margin-bottom:14px">
+              <div style="font-size:14px;font-weight:700;margin-bottom:8px">🚿 설치 참고 이미지 <span style="font-size:12px;font-weight:400;color:var(--mute)">(선택 — 수전 형태 일관성)</span></div>
+              <div style="font-size:12px;color:var(--lo);margin-bottom:10px">수전·샤워기 형태 참고 이미지를 업로드하면 설치 장면의 수전 모양이 일관되게 생성됩니다.<br>자료 폴더에 수전 이미지가 없거나 설치 장면이 있다면 업로드를 권장합니다.</div>
+              <div style="display:flex;gap:8px">
+                <input id="showerRefPath" class="input input-mono" style="flex:1;font-size:12px" placeholder="수전 참고 이미지 선택..." readonly/>
+                <button class="btn btn-ghost btn-sm" onclick="selectShowerRefImage()">📂 선택</button>
+                <button class="btn btn-ghost btn-sm" onclick="clearShowerRefImage()" style="color:var(--red)">✕</button>
+              </div>
+            </div>
+
+            <!-- BGM 설정 -->
+            <div class="card" style="margin-bottom:14px">
+              <div style="font-size:14px;font-weight:700;margin-bottom:12px">🎵 BGM 설정 <span style="font-size:12px;font-weight:400;color:var(--mute)">(선택사항)</span></div>
+              <div style="display:flex;align-items:center;gap:16px;margin-bottom:10px">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="checkbox" id="bgmEnabled" style="width:16px;height:16px;accent-color:var(--blue)" onchange="toggleBgmOptions()"/>
+                  <span style="font-size:13px;font-weight:600">배경 음악 추가</span>
+                </label>
+              </div>
+              <div id="bgmOptions" style="display:none">
+                <div style="display:flex;gap:8px;margin-bottom:10px">
+                  <input id="bgmPath" class="input input-mono" style="flex:1;font-size:12px" placeholder="BGM 파일 선택..." readonly/>
+                  <button class="btn btn-ghost btn-sm" onclick="selectBgmFile()">📂 선택</button>
+                  <button class="btn btn-ghost btn-sm" onclick="clearBgmFile()" style="color:var(--red)">✕</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="font-size:12px;font-weight:600;color:var(--lo);white-space:nowrap">볼륨</div>
+                  <input type="range" id="bgmVolume" min="1" max="40" value="12" style="flex:1;accent-color:var(--blue)" oninput="document.getElementById('bgmVolumeVal').textContent=Math.round(this.value/40*100)+'%'"/>
+                  <span id="bgmVolumeVal" style="font-size:12px;color:var(--bluelo);width:38px;font-family:var(--mono)">30%</span>
+                </div>
+                <div style="font-size:11px;color:var(--mute);margin-top:6px">BGM은 영상 길이에 맞게 자동 루프되며 나레이션이 끝나면 자동 페이드아웃됩니다</div>
+              </div>
+            </div>
+
+            <!-- 자막 설정 -->
+            <div class="card" style="margin-bottom:14px">
+              <div style="font-size:14px;font-weight:700;margin-bottom:12px">💬 자막 설정</div>
+              <div style="display:flex;align-items:center;gap:16px;margin-bottom:10px">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                  <input type="checkbox" id="subtitleEnabled" checked style="width:16px;height:16px;accent-color:var(--blue)"/>
+                  <span style="font-size:13px;font-weight:600">나레이션 자막 표시</span>
+                </label>
+                <span class="badge badge-green">싱크 자동 맞춤</span>
+              </div>
+              <div id="subtitleOptions" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--lo);margin-bottom:6px">자막 크기</div>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <input type="range" id="subtitleSize" min="28" max="60" value="44" style="flex:1;accent-color:var(--blue)" oninput="document.getElementById('subtitleSizeVal').textContent=this.value+'px'"/>
+                    <span id="subtitleSizeVal" style="font-size:12px;color:var(--bluelo);width:38px;font-family:var(--mono)">44px</span>
+                  </div>
+                </div>
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--lo);margin-bottom:6px">자막 위치</div>
+                  <select id="subtitlePos" class="input" style="padding:6px 10px;font-size:12px">
+                    <option value="bottom">하단 (기본)</option>
+                    <option value="top">상단</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 저장 위치 -->
+            <div class="card" style="margin-bottom:16px">
+              <div style="font-size:14px;font-weight:700;margin-bottom:12px">📁 저장 위치</div>
+              <div style="display:flex;gap:10px">
+                <input id="outputDir" class="input input-mono" style="flex:1" placeholder="저장 폴더 선택..." readonly/>
+                <button class="btn btn-ghost" onclick="selectOutputDir()">선택</button>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <button class="btn btn-ghost" onclick="goProduceStep(2)">← 이전</button>
+              <button class="btn btn-blue" id="btnApproveScript" onclick="approveAndProduce()" style="font-size:14px;padding:10px 22px">✅ 승인 후 제작 시작</button>
+            </div>
+          </div>
+
+          <div id="p3NeedSelect" style="text-align:center;padding:20px;color:var(--mute);font-size:13px">
+            ↑ 위 스크립트 중 하나를 클릭하여 선택해주세요
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4~7: 자동 제작 진행 (단일 뷰) -->
+      <div id="produceStep4" style="display:none">
+        <div id="produceRunning">
+          <div class="card" style="margin-bottom:14px;text-align:center;padding:32px">
+            <div style="font-size:56px;margin-bottom:16px" id="produceEmoji">🎙</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:6px;color:var(--hi)" id="produceStatusText">제작 준비 중...</div>
+            <div style="font-size:13px;color:var(--mute);margin-bottom:20px" id="produceSubText"></div>
+            <div style="margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--lo);margin-bottom:6px">
+                <span id="producePrgLabel">시작 중...</span>
+                <span id="producePrgPct">0%</span>
+              </div>
+              <div class="progress-track" style="height:10px">
+                <div id="producePrgFill" class="progress-fill" style="width:0%;background:linear-gradient(90deg,#8b5cf6,#3b82f6);box-shadow:0 0 12px #8b5cf688;transition:width .5s ease"></div>
+              </div>
+            </div>
+            <div id="produceStepList" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px"></div>
+          </div>
+          <div class="card">
+            <div style="font-size:12px;font-weight:700;color:var(--mute);margin-bottom:8px">제작 로그</div>
+            <div id="produceLog" style="font-family:var(--mono);font-size:11px;max-height:200px;overflow-y:auto;color:var(--text);line-height:1.8"></div>
+          </div>
+        </div>
+
+        <div id="produceDone" style="display:none">
+          <div class="card" style="border-color:#166534;background:#0a1f0a;text-align:center;padding:32px;margin-bottom:14px">
+            <div style="font-size:56px;margin-bottom:14px">🎉</div>
+            <div style="font-size:20px;font-weight:800;color:#56d364;margin-bottom:6px">영상 제작 완료!</div>
+            <div id="doneTitle" style="font-size:14px;color:var(--lo);margin-bottom:18px"></div>
+            <div id="donePathBox" style="background:#030712;border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-family:var(--mono);font-size:12px;color:#79c0ff;margin-bottom:18px;word-break:break-all"></div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+              <button class="btn btn-ghost" onclick="openOutputFolder()">📁 폴더 열기</button>
+              <button class="btn btn-green" onclick="goPage('upload')">📋 작업관리로 이동</button>
+              <button class="btn btn-blue" onclick="resetProduction()">➕ 새 영상 제작</button>
+            </div>
+          </div>
+
+          <!-- AI 오류 알림 -->
+          <div id="doneAiErrors" style="display:none;background:#1c0a00;border:1px solid #92400e;border-radius:10px;padding:14px 16px;margin-bottom:14px"></div>
+
+          <!-- YouTube 업로드 카드 -->
+          <div class="card" style="margin-bottom:14px;border-color:#1e3a6e">
+            <div style="font-size:14px;font-weight:700;margin-bottom:14px">☁️ YouTube 업로드</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+              <div>
+                <div style="font-size:12px;font-weight:600;color:var(--lo);margin-bottom:6px">업로드 채널</div>
+                <select id="doneUploadCh" class="input" style="padding:8px 10px;font-size:13px">
+                  <option value="0">📺 채널 A</option>
+                  <option value="1">📺 채널 B</option>
+                </select>
+              </div>
+              <div>
+                <div style="font-size:12px;font-weight:600;color:var(--lo);margin-bottom:6px">공개 설정</div>
+                <select id="donePrivacy" class="input" style="padding:8px 10px;font-size:13px">
+                  <option value="private">🔒 비공개</option>
+                  <option value="unlisted">🔗 링크 공개</option>
+                  <option value="public">🌐 공개</option>
+                </select>
+              </div>
+            </div>
+            <div id="doneUploadStatus" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:8px;font-size:13px"></div>
+            <button class="btn btn-blue" id="btnDoneUpload" onclick="uploadDoneVideo()" style="width:100%">☁️ YouTube에 업로드</button>
+          </div>
+
+          <div class="card" id="doneScriptCard">
+            <div style="font-size:14px;font-weight:700;margin-bottom:12px">📋 제작된 영상 정보</div>
+            <div id="doneScriptInfo"></div>
+          </div>
+        </div>
+
+        <div id="produceError" style="display:none;background:#450a0a;border:1px solid #7f1d1d;border-radius:12px;padding:20px;text-align:center">
+          <div style="font-size:36px;margin-bottom:10px">❌</div>
+          <div style="font-size:14px;font-weight:700;color:#fca5a5;margin-bottom:6px">제작 중 오류 발생</div>
+          <div id="produceErrMsg" style="font-size:13px;color:#7f1d1d;margin-bottom:14px"></div>
+          <button class="btn btn-ghost" onclick="goProduceStep(3)">← 스크립트로 돌아가기</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+    <!-- 작업 관리 페이지 -->
+  <div id="page-upload" class="page" style="display:none;flex-direction:column;padding:0">
+    <div style="padding:22px 28px 0;flex-shrink:0">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px">
+        <div class="page-title">◫ 작업 관리</div>
+        <button class="btn btn-ghost btn-sm" onclick="loadProjectList()">🔄 새로고침</button>
+      </div>
+      <div class="page-sub">저장된 기획안 · 제작 완료 영상 · 채널 분석 이력 · 유튜브 업로드 현황</div>
+      <div style="display:flex;gap:6px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm projTab active" id="ptab_saved"    onclick="switchProjTab('saved')"    style="border-color:var(--blue)">💾 저장된 기획</button>
+        <button class="btn btn-ghost btn-sm projTab"        id="ptab_done"     onclick="switchProjTab('done')"     >✅ 제작 완료</button>
+        <button class="btn btn-ghost btn-sm projTab"        id="ptab_uploaded" onclick="switchProjTab('uploaded')" >☁️ 업로드 완료</button>
+        <button class="btn btn-ghost btn-sm projTab"        id="ptab_analysis" onclick="switchProjTab('analysis')" >📊 분석 이력</button>
+        <button class="btn btn-ghost btn-sm projTab"        id="ptab_all"      onclick="switchProjTab('all')"      >📋 전체</button>
+      </div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:14px 28px 32px" id="projListWrap">
+      <div style="text-align:center;padding:40px;color:var(--mute);font-size:13px">불러오는 중...</div>
+    </div>
+  </div>
+
+  <!-- 설정 -->
+  <div id="page-settings" class="page" style="display:none">
+    <div class="page-title">⚙ 설정</div>
+    <div class="page-sub">API 연동 및 인증 정보를 관리합니다. 저장된 키는 암호화 보관됩니다.</div>
+    <div id="settingsMsg" style="display:none;border-radius:8px;padding:9px 15px;margin-bottom:14px;font-size:13px"></div>
+
+    <!-- 채널 A -->
+    <div class="settings-section">
+      <div class="settings-title">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:#ef4444"></div>
+          채널 A — YouTube 연결
+        </div>
+        <span id="badgeA" class="badge badge-red">미연결</span>
+      </div>
+      <div id="connOkA" style="display:none" class="conn-ok">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite"></div>
+          <span id="connNameA" style="color:#4ade80;font-weight:600;font-size:13px">연결됨</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="disconnect(0)">연결 해제</button>
+      </div>
+      <div id="oauthFormA">
+        <div class="hint-box">💡 Google Cloud Console → YouTube Data API v3 활성화 → OAuth 2.0 클라이언트 ID (<strong>데스크톱 앱</strong>) 생성</div>
+        <div class="field"><label class="field-label">Client ID</label><input id="clientIdA" class="input input-mono" placeholder="123456789-xxxx.apps.googleusercontent.com"/></div>
+        <div class="field"><label class="field-label">Client Secret</label><input id="clientSecretA" class="input input-mono" type="password" placeholder="GOCSPX-xxxxxxxxxxxx"/></div>
+        <div id="step1BtnA"><button class="btn btn-red btn-sm" onclick="openOAuth(0)">🔐 채널 A Google 인증</button></div>
+        <div id="step2FormA" style="display:none;margin-top:14px">
+          <div style="background:#052e16;border:1px solid #166534;border-radius:8px;padding:10px 13px;color:#4ade80;font-size:12px;margin-bottom:10px">✅ 브라우저에서 Google 인증 창이 열렸습니다. 인증 코드를 아래에 붙여넣으세요.</div>
+          <div class="field"><label class="field-label">인증 코드</label><input id="authCodeA" class="input input-mono" placeholder="4/xxxxxxxxxxxxxxxxxxxxxxxx"/></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-green btn-sm" onclick="exchangeCode(0)">✅ 인증 완료</button>
+            <button class="btn btn-ghost btn-sm" onclick="openOAuth(0)">재시도</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 채널 B -->
+    <div class="settings-section">
+      <div class="settings-title">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:10px;height:10px;border-radius:50%;background:#388bfd"></div>
+          채널 B — YouTube 연결
+        </div>
+        <span id="badgeB" class="badge badge-red">미연결</span>
+      </div>
+      <div id="connOkB" style="display:none" class="conn-ok" style="border-color:#1e3a6e">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite"></div>
+          <span id="connNameB" style="color:#4ade80;font-weight:600;font-size:13px">연결됨</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="disconnect(1)">연결 해제</button>
+      </div>
+      <div id="oauthFormB">
+        <div class="hint-box">💡 채널 B는 <strong>다른 Google 계정</strong>으로 인증하면 완전히 별도 채널을 관리할 수 있습니다.</div>
+        <div class="field"><label class="field-label">Client ID</label><input id="clientIdB" class="input input-mono" placeholder="123456789-xxxx.apps.googleusercontent.com"/></div>
+        <div class="field"><label class="field-label">Client Secret</label><input id="clientSecretB" class="input input-mono" type="password" placeholder="GOCSPX-xxxxxxxxxxxx"/></div>
+        <div id="step1BtnB"><button class="btn btn-blue btn-sm" onclick="openOAuth(1)">🔐 채널 B Google 인증</button></div>
+        <div id="step2FormB" style="display:none;margin-top:14px">
+          <div style="background:#0c1a3a;border:1px solid #1e3a6e;border-radius:8px;padding:10px 13px;color:#93c5fd;font-size:12px;margin-bottom:10px">✅ 브라우저에서 Google 인증 창이 열렸습니다. 인증 코드를 아래에 붙여넣으세요.</div>
+          <div class="field"><label class="field-label">인증 코드</label><input id="authCodeB" class="input input-mono" placeholder="4/xxxxxxxxxxxxxxxxxxxxxxxx"/></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-green btn-sm" onclick="exchangeCode(1)">✅ 인증 완료</button>
+            <button class="btn btn-ghost btn-sm" onclick="openOAuth(1)">재시도</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI API Keys -->
+    <div class="settings-section">
+      <div class="settings-title">🤖 AI API 키 설정</div>
+      <div class="field"><label class="field-label">Anthropic Claude API Key</label><div class="field-desc">채널 분석, 콘텐츠 기획, 스크립트 생성</div><input id="claudeKey" class="input input-mono" type="password" placeholder="sk-ant-api03-xxxxxxxxxx"/></div>
+      <div class="field"><label class="field-label">🎙 Google Cloud TTS API Key <span style="color:var(--mute);font-weight:400">(선택 · 미입력 시 Edge TTS 자동 사용)</span></label><div class="field-desc">고품질 Neural2/Wavenet 한국어 음성. Google Cloud Console에서 발급. 미입력 시 Microsoft Edge TTS(무료)로 자동 전환됩니다.</div><input id="googleTtsKey" class="input input-mono" type="password" placeholder="AIzaSy-xxxxxxxxxxxxxxxxxxxxxxx (없으면 Edge TTS 자동 사용)"/></div>
+      <div class="field"><label class="field-label">OpenAI API Key <span style="color:var(--lo);font-weight:400">(선택 - DALL-E 3 이미지 생성)</span></label><div class="field-desc">영상 제작 시 스크립트 내용에 맞는 이미지를 AI로 자동 생성 (세그먼트당 약 $0.04)</div><input id="openaiKey" class="input input-mono" type="password" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx"/></div>
+      <div class="field"><label class="field-label">Gemini API Key <span style="color:var(--green);font-weight:400">🍌 나노바나나 + 🎬 Veo 2</span></label><div class="field-desc">제품 이미지 배경 AI 개선 (나노바나나) + AI 영상 클립 자동 생성 (Veo 2). Google AI Studio(aistudio.google.com)에서 무료 발급</div><input id="geminiKey" class="input input-mono" type="password" placeholder="AIzaSy-xxxxxxxxxxxxxxxxxxxxxxx"/></div>
+      <div class="field"><label class="field-label">Pexels API Key <span style="color:var(--lo);font-weight:400">(선택 - 무료 스톡 이미지/영상)</span></label><div class="field-desc">스크립트 내용에 맞는 실사 배경 소재를 Pexels에서 자동 검색·다운로드. pexels.com/api 에서 무료 발급</div><input id="pexelsKey" class="input input-mono" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"/></div>
+      <button class="btn btn-blue" onclick="saveKeys()">💾 API 키 저장</button>
+    </div>
+    <div style="color:var(--mute);font-size:12px;text-align:center;margin-top:8px">YT Autopilot v1.1.0 · 사내 전용</div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+function showToast(msg, color) {
+  var t = document.createElement('div')
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;padding:12px 18px;border-radius:8px;font-size:13px;color:#fff;background:' + (color||'#388bfd') + ';box-shadow:0 4px 16px rgba(0,0,0,0.5);max-width:400px'
+  t.textContent = msg
+  document.body.appendChild(t)
+  setTimeout(function(){t.style.opacity='0';t.style.transition='opacity 0.3s';setTimeout(function(){if(t.parentNode)t.remove()},300)},3000)
+}
+// ── 상태 ────────────────────────────────────────
+const CHANNELS = [
+  { name:'채널 A', color:'#ef4444', connected:false, data:null, tokens:null },
+  { name:'채널 B', color:'#388bfd', connected:false, data:null, tokens:null }
+]
+const S = {
+  activeCh: 0,
+  page: 'dashboard',
+  videosData: [],
+  aiReport: null,
+  currentTab: 'report'
+}
+
+// ── 유틸 ─────────────────────────────────────────
+const fmt = n => Number(n||0).toLocaleString('ko-KR')
+const ts  = () => new Date().toLocaleTimeString('ko-KR',{hour12:false})
+function engRate(v){
+  const views=Number(v.statistics?.viewCount||1),likes=Number(v.statistics?.likeCount||0),comments=Number(v.statistics?.commentCount||0)
+  return (((likes+comments)/views)*100).toFixed(2)
+}
+function parseDur(iso){
+  const m=(iso||'').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)
+  if(!m)return'—'
+  const h=parseInt(m[1]||0),mi=parseInt(m[2]||0),s=parseInt(m[3]||0)
+  return h?`${h}:${String(mi).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${mi}:${String(s).padStart(2,'0')}`
+}
+
+// ── 페이지 이동 ───────────────────────────────────
+function goPage(p){
+  document.querySelectorAll('.page').forEach(el=>{el.style.display='none';el.classList.remove('active')})
+  const t=document.getElementById('page-'+p)
+  if(t){t.style.display=(p==='analyze')?'flex':'block';t.classList.add('active')}
+  document.querySelectorAll('.nav-btn').forEach(btn=>{
+    const a=btn.dataset.page===p
+    btn.classList.toggle('active',a)
+    const d=btn.querySelector('.nav-dot');if(d)d.style.display=a?'block':'none'
+  })
+  S.page=p
+}
+document.querySelectorAll('.nav-btn').forEach(btn=>btn.addEventListener('click',()=>goPage(btn.dataset.page)))
+
+// ── 채널 전환 ─────────────────────────────────────
+function switchChannel(idx){
+  S.activeCh=idx
+  const ch=CHANNELS[idx]
+  // 채널 전환 시 해당 채널 분석 데이터로 복원
+  S.videosData = ch.videosData || null
+  S.aiReport   = ch.aiReport   || null
+  // 탭 UI
+  ;[0,1].forEach(i=>{
+    document.getElementById('chTab'+i).classList.toggle('active',i===idx)
+  })
+  // 대시보드 배지
+  document.getElementById('dashChDot').style.background=ch.color
+  document.getElementById('dashChLabel').textContent=ch.name
+  // 분석 드롭다운
+  document.getElementById('analyzeChSelect').value=String(idx)
+  // 채널 분석 페이지가 열려있으면 결과 새로 렌더링
+  if(S.page==='analyze'){
+    if(S.aiReport && S.videosData){
+      document.getElementById('analyzeIdle').style.display='none'
+      document.getElementById('analyzeTabs').style.display='block'
+      document.getElementById('analyzeContent').style.display='block'
+      renderResults(); switchTab('report')
+    } else clearAnalyzeResult()
+  }
+  // 대시보드 통계 업데이트
+  updateDashStats()
+}
+
+function onAnalyzeChChange(){
+  const idx=parseInt(document.getElementById('analyzeChSelect').value)
+  S.activeCh=idx
+  ;[0,1].forEach(i=>document.getElementById('chTab'+i).classList.toggle('active',i===idx))
+  document.getElementById('dashChDot').style.background=CHANNELS[idx].color
+  document.getElementById('dashChLabel').textContent=CHANNELS[idx].name
+}
+
+// ── 대시보드 통계 ─────────────────────────────────
+function updateDashStats(){
+  const ch=CHANNELS[S.activeCh]
+  const data=ch.data
+  document.getElementById('noConnBanner').style.display=ch.connected?'none':'flex'
+  document.getElementById('dSubs').textContent =fmt(data?.statistics?.subscriberCount)||'—'
+  document.getElementById('dViews').textContent=fmt(data?.statistics?.viewCount)||'—'
+  document.getElementById('dVids').textContent =data?.statistics?.videoCount||'—'
+  if(ch.connected) document.getElementById('dashSub').textContent=`${data?.snippet?.title||ch.name} · 활성`
+
+  // 비교 카드 A
+  const dA=CHANNELS[0].data
+  document.getElementById('compareNameA').textContent=dA?.snippet?.title||'채널 A'
+  document.getElementById('compareBadgeA').textContent=CHANNELS[0].connected?'연결됨':'미연결'
+  document.getElementById('compareBadgeA').className='badge '+(CHANNELS[0].connected?'badge-green':'badge-red')
+  document.getElementById('cSubsA').textContent=fmt(dA?.statistics?.subscriberCount)||'—'
+  document.getElementById('cViewsA').textContent=fmt(dA?.statistics?.viewCount)||'—'
+  // 비교 카드 B
+  const dB=CHANNELS[1].data
+  document.getElementById('compareNameB').textContent=dB?.snippet?.title||'채널 B'
+  document.getElementById('compareBadgeB').textContent=CHANNELS[1].connected?'연결됨':'미연결'
+  document.getElementById('compareBadgeB').className='badge '+(CHANNELS[1].connected?'badge-green':'badge-red')
+  document.getElementById('cSubsB').textContent=fmt(dB?.statistics?.subscriberCount)||'—'
+  document.getElementById('cViewsB').textContent=fmt(dB?.statistics?.viewCount)||'—'
+}
+
+function updateSidebarChannels(){
+  ;[0,1].forEach(i=>{
+    const ch=CHANNELS[i]
+    document.getElementById('chDot'+i).style.background=ch.connected?'#22c55e':ch.color
+    document.getElementById('chTabName'+i).textContent=ch.data?.snippet?.title||ch.name
+    document.getElementById('chTabStatus'+i).textContent=ch.connected?'✅ 연결됨':'연결 안됨'
+  })
+}
+
+// ── 로그 ──────────────────────────────────────────
+function addLog(msg,type=''){
+  const log=document.getElementById('analyzeLog')
+  log.style.display='block'
+  const d=document.createElement('div')
+  d.className='log-line '+(type==='ok'?'log-ok':type==='err'?'log-err':type==='info'?'log-info':'')
+  d.innerHTML=`<span class="log-ts">${ts()}</span>${msg}`
+  log.appendChild(d);log.scrollTop=log.scrollHeight
+}
+function setProgress(pct,label){
+  document.getElementById('analyzeProgress').style.display='block'
+  document.getElementById('progressFill').style.width=pct+'%'
+  document.getElementById('progressPct').textContent=pct+'%'
+  if(label)document.getElementById('progressLabel').textContent=label
+}
+
+// ── 채널 분석 실행 ────────────────────────────────
+async function runAnalysis(){
+  const idx=parseInt(document.getElementById('analyzeChSelect').value)
+  S.activeCh=idx
+  const ch=CHANNELS[idx]
+
+  if(!ch.connected){alert(`채널 ${idx===0?'A':'B'}가 연결되지 않았습니다.\n설정에서 먼저 연결해주세요.`);return}
+
+  const btn=document.getElementById('btnAnalyze')
+  btn.disabled=true;btn.textContent='⏳ 분석 중...'
+  document.getElementById('analyzeIdle').style.display='none'
+  document.getElementById('analyzeTabs').style.display='none'
+  document.getElementById('analyzeContent').style.display='none'
+  document.getElementById('analyzeErr').style.display='none'
+  document.getElementById('analyzeLog').innerHTML=''
+  document.getElementById('analyzeLog').style.display='none'
+  document.getElementById('progressFill').style.background='var(--blue)'
+
+  try{
+    const claudeKey=await window.api.store.get('claude.apiKey')
+    if(!claudeKey)throw new Error('Claude API Key가 설정되지 않았습니다.')
+
+    setProgress(10,'채널 정보 수집 중...')
+    addLog(`[채널 ${idx===0?'A':'B'}] YouTube API 연결 중...`,'info')
+    const chRes=await window.api.youtube.getChannel(ch.tokens)
+    if(!chRes.ok)throw new Error(chRes.error)
+    ch.data=chRes.data
+    updateDashStats();updateSidebarChannels()
+    addLog(`채널 정보 수집 완료: ${chRes.data.snippet?.title}`,'ok')
+    setProgress(30,'영상 목록 수집 중...')
+
+    addLog('최근 영상 50개 수집 중...','info')
+    const vRes=await window.api.youtube.getVideos(ch.tokens)
+    if(!vRes.ok)throw new Error(vRes.error)
+    S.videosData=vRes.data
+    addLog(`영상 ${vRes.data.length}개 수집 완료`,'ok')
+    setProgress(55,'Claude AI 분석 중...')
+
+    addLog('Claude AI 분석 중... (20~30초 소요)','info')
+    document.getElementById('progressFill').style.background='#8b5cf6'
+    const aiRes=await window.api.claude.analyze({apiKey:claudeKey,channel:chRes.data,videos:vRes.data})
+    if(!aiRes.ok)throw new Error(aiRes.error)
+    S.aiReport=aiRes.data
+    // 채널별 저장
+    CHANNELS[idx].videosData = vRes.data
+    CHANNELS[idx].aiReport   = aiRes.data
+    // electron-store에 영구 저장
+    const suffix = idx===0?'A':'B'
+    await window.api.analysis.save({
+      suffix,
+      channelData: chRes.data,
+      videosData:  vRes.data,
+      reportData:  aiRes.data
+    })
+    addLog('AI 분석 보고서 생성 완료 ✓','ok')
+    setProgress(100,'완료!')
+    document.getElementById('dStatus').textContent='완료'
+
+    renderResults()
+    document.getElementById('analyzeTabs').style.display='block'
+    document.getElementById('analyzeContent').style.display='block'
+    switchTab('report')
+  }catch(e){
+    addLog('오류: '+e.message,'err')
+    const err=document.getElementById('analyzeErr')
+    err.style.display='block';err.textContent='❌ '+e.message
+  }
+  btn.disabled=false;btn.textContent='◎ 재분석'
+}
+
+// ── 탭 ────────────────────────────────────────────
+function switchTab(tab){
+  S.currentTab=tab
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',
+    (tab==='report'&&t.textContent.includes('리포트'))||(tab==='videos'&&t.textContent.includes('목록'))||(tab==='stats'&&t.textContent.includes('통계'))))
+  document.getElementById('tabReport').style.display=tab==='report'?'block':'none'
+  document.getElementById('tabVideos').style.display=tab==='videos'?'block':'none'
+  document.getElementById('tabStats').style.display=tab==='stats'?'block':'none'
+}
+
+// ── 결과 렌더링 ───────────────────────────────────
+function clearAnalyzeResult(){
+  document.getElementById('analyzeTabs').style.display='none'
+  document.getElementById('analyzeContent').style.display='none'
+  document.getElementById('analyzeIdle').style.display='flex'
+}
+function renderResults(){renderReport();renderVideos();renderStats()}
+
+function renderReport(){
+  const d=S.aiReport;if(!d)return
+  const pc={'높음':'#ef4444','중간':'#f59e0b','낮음':'#22c55e'}
+  const gpc={'높음':'#22c55e','중간':'#f59e0b','낮음':'#ef4444'}
+  const score=d.score||0,sc=score>=80?'#22c55e':score>=60?'#f59e0b':'#ef4444'
+  document.getElementById('tabReport').innerHTML=`
+  <div class="fade-in">
+    <div class="card" style="margin-bottom:14px;border-color:#1e3a6e">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 style="font-size:15px;font-weight:700;color:#93c5fd">🤖 Claude AI 채널 분석 보고서</h3>
+        <div style="text-align:center">
+          <div class="score-ring" style="background:conic-gradient(${sc} ${score*3.6}deg,#1e293b 0deg)">
+            <div class="score-inner"><div style="font-size:18px;font-weight:800;color:${sc}">${score}</div></div>
+          </div>
+          <div style="font-size:11px;color:var(--lo);margin-top:4px">참여도 점수</div>
+        </div>
+      </div>
+      <p style="color:var(--text);font-size:13px;line-height:1.7;background:#030712;border-radius:8px;padding:13px;border-left:3px solid var(--blue)">${d.summary}</p>
+    </div>
+    <div class="grid2" style="margin-bottom:14px">
+      ${[{title:'💪 강점',items:d.strengths,c:'#22c55e',bg:'#052e16',bc:'#166534'},{title:'⚠️ 약점',items:d.weaknesses,c:'#ef4444',bg:'#450a0a',bc:'#7f1d1d'},{title:'🌱 기회',items:d.opportunities,c:'#388bfd',bg:'#0c1a3a',bc:'#1e3a6e'},{title:'📉 콘텐츠 공백',items:d.contentGaps||[],c:'#f59e0b',bg:'#2d1a00',bc:'#78350f'}].map(s=>`
+        <div style="background:${s.bg};border:1px solid ${s.bc};border-radius:10px;padding:13px 14px">
+          <div style="color:${s.c};font-size:13px;font-weight:700;margin-bottom:9px">${s.title}</div>
+          ${(s.items||[]).map(i=>`<div style="display:flex;gap:7px;margin-bottom:5px;font-size:12px;color:#cbd5e1;line-height:1.5"><span style="color:${s.c};font-size:9px;margin-top:3px;flex-shrink:0">▸</span>${i}</div>`).join('')}
+        </div>`).join('')}
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:13px">📊 핵심 인사이트</h3>
+      <div class="grid3" style="margin-bottom:14px">
+        <div class="insight-box"><div style="font-size:18px;margin-bottom:6px">⏰</div><div style="color:var(--bluelo);font-size:13px;font-weight:700;margin-bottom:2px">${d.uploadTiming||'—'}</div><div style="font-size:11px;color:var(--mute)">최적 업로드 시간</div></div>
+        <div class="insight-box"><div style="font-size:18px;margin-bottom:6px">📈</div><div style="color:${gpc[d.growth]||'#94a3b8'};font-size:13px;font-weight:700;margin-bottom:2px">${d.growth||'—'}</div><div style="font-size:11px;color:var(--mute)">성장 가능성</div></div>
+        <div class="insight-box"><div style="font-size:18px;margin-bottom:6px">🏆</div><div style="color:#fbbf24;font-size:13px;font-weight:700;margin-bottom:2px">${d.bestFormat||'—'}</div><div style="font-size:11px;color:var(--mute)">최고 성과 포맷</div></div>
+      </div>
+      <div style="font-size:12px;font-weight:600;color:var(--lo);margin-bottom:8px">추천 태그</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${(d.tags||[]).map(t=>`<span class="tag-pill">#${t}</span>`).join('')}</div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:13px">🎯 실행 계획</h3>
+      ${(d.actions||[]).map(a=>`
+        <div class="action-row" style="border-left:3px solid ${pc[a.priority]||'#334155'}">
+          <span class="badge" style="background:${pc[a.priority]||'#334155'}22;color:${pc[a.priority]||'#475569'};border:1px solid ${pc[a.priority]||'#334155'}44;flex-shrink:0;font-size:10px">${a.priority}</span>
+          <div><div style="color:var(--hi);font-size:13px;font-weight:600;margin-bottom:2px">${a.task}</div><div style="color:var(--lo);font-size:12px">예상 효과: ${a.effect}</div></div>
+        </div>`).join('')}
+      ${d.benchmark?`<div style="margin-top:10px;padding:9px 13px;background:#030712;border-radius:8px;color:var(--lo);font-size:12px;line-height:1.6">📌 벤치마크: ${d.benchmark}</div>`:''}
+    </div>
+  </div>`
+}
+
+function renderVideos(){
+  const sorted=[...S.videosData].sort((a,b)=>Number(b.statistics?.viewCount||0)-Number(a.statistics?.viewCount||0))
+  document.getElementById('tabVideos').innerHTML=`<div class="fade-in"><div style="color:var(--lo);font-size:13px;margin-bottom:12px">조회수 기준 상위 ${sorted.length}개 영상</div>
+  ${sorted.map((v,i)=>{
+    const rate=engRate(v),rc=parseFloat(rate)>=3?'#22c55e':parseFloat(rate)>=1?'#f59e0b':'#ef4444'
+    return`<div class="video-row">
+      <div class="video-rank" style="background:${i<3?'#1e1b0a':'#0f172a'};border:1px solid ${i<3?'#78350f':'#1e293b'};color:${i===0?'#fbbf24':i===1?'#94a3b8':i===2?'#92400e':'#334155'}">#${i+1}</div>
+      <div style="flex:1;min-width:0"><div class="video-title">${v.snippet?.title||'—'}</div><div class="video-meta">${(v.snippet?.publishedAt||'').slice(0,10)} · ${parseDur(v.contentDetails?.duration)}</div></div>
+      <div class="video-stats">
+        <div class="vstat"><div class="vstat-val" style="color:var(--bluelo)">${fmt(v.statistics?.viewCount)}</div><div class="vstat-lbl">조회수</div></div>
+        <div class="vstat"><div class="vstat-val" style="color:#d2a8ff">${fmt(v.statistics?.likeCount)}</div><div class="vstat-lbl">좋아요</div></div>
+        <div class="vstat"><div class="vstat-val" style="color:${rc}">${rate}%</div><div class="vstat-lbl">참여율</div></div>
+      </div></div>`}).join('')}</div>`
+}
+
+function renderStats(){
+  const vd=S.videosData,ch=CHANNELS[S.activeCh].data
+  const tv=vd.reduce((s,v)=>s+Number(v.statistics?.viewCount||0),0)
+  const tl=vd.reduce((s,v)=>s+Number(v.statistics?.likeCount||0),0)
+  const ae=vd.length?(vd.reduce((s,v)=>s+parseFloat(engRate(v)),0)/vd.length).toFixed(2):'—'
+  const ec=parseFloat(ae)>=3?'#22c55e':parseFloat(ae)>=1?'#f59e0b':'#ef4444'
+  const sorted=[...vd].sort((a,b)=>Number(b.statistics?.viewCount||0)-Number(a.statistics?.viewCount||0))
+  const maxV=Number(sorted[0]?.statistics?.viewCount||1)
+  const bc=['#388bfd','#8b5cf6','#22c55e','#f59e0b','#ef4444']
+  document.getElementById('tabStats').innerHTML=`<div class="fade-in">
+    <div class="grid3" style="margin-bottom:14px">
+      <div class="stat-card"><div class="stat-icon">🎬</div><div class="stat-val" style="color:var(--bluelo)">${vd.length}</div><div class="stat-lbl">분석 영상 수</div></div>
+      <div class="stat-card"><div class="stat-icon">👁</div><div class="stat-val" style="color:#d2a8ff">${fmt(tv)}</div><div class="stat-lbl">총 조회수</div></div>
+      <div class="stat-card"><div class="stat-icon">👍</div><div class="stat-val" style="color:#56d364">${fmt(tl)}</div><div class="stat-lbl">총 좋아요</div></div>
+      <div class="stat-card"><div class="stat-icon">💬</div><div class="stat-val" style="color:${ec}">${ae}%</div><div class="stat-lbl">평균 참여율 · ${parseFloat(ae)>=3?'🟢 양호':parseFloat(ae)>=1?'🟡 보통':'🔴 개선 필요'}</div></div>
+      <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-val" style="color:#fbbf24">${fmt(ch?.statistics?.subscriberCount)}</div><div class="stat-lbl">구독자 수</div></div>
+      <div class="stat-card"><div class="stat-icon">📊</div><div class="stat-val" style="color:#38bdf8">${fmt(ch?.statistics?.viewCount)}</div><div class="stat-lbl">채널 전체 조회수</div></div>
+    </div>
+    <div class="card"><h3 style="font-size:14px;font-weight:700;margin-bottom:14px">조회수 상위 5개 영상</h3>
+    ${sorted.slice(0,5).map((v,i)=>{const pct=Math.round((Number(v.statistics?.viewCount||0)/maxV)*100);return`
+      <div style="margin-bottom:13px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+          <span style="color:#cbd5e1;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:12px">${v.snippet?.title}</span>
+          <span style="color:var(--bluelo);font-weight:700;flex-shrink:0">${fmt(v.statistics?.viewCount)}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${bc[i]};box-shadow:0 0 7px ${bc[i]}66"></div></div>
+      </div>`}).join('')}</div></div>`
+}
+
+// ── OAuth 설정 ─────────────────────────────────────
+const suffix = i => i===0?'A':'B'
+
+async function openOAuth(idx){
+  const s=suffix(idx)
+  const cid=document.getElementById('clientId'+s).value.trim()
+  const cs=document.getElementById('clientSecret'+s).value.trim()
+  if(!cid||!cs){showMsg('Client ID와 Client Secret을 입력해주세요.','err');return}
+  const res=await window.api.oauth.open({clientId:cid,clientSecret:cs,channelSuffix:s})
+  if(res.ok){
+    await window.api.store.set('oauth.clientId'+s,cid)
+    await window.api.store.set('oauth.clientSecret'+s,cs)
+    document.getElementById('step1Btn'+s).style.display='none'
+    document.getElementById('step2Form'+s).style.display='block'
+    showMsg('브라우저에서 Google 인증 창이 열렸습니다.','info')
+  }
+}
+
+async function exchangeCode(idx){
+  const s=suffix(idx)
+  const code=document.getElementById('authCode'+s).value.trim()
+  if(!code){showMsg('인증 코드를 입력해주세요.','err');return}
+  const clientId=document.getElementById('clientId'+s).value.trim()
+  const clientSecret=await window.api.store.get('oauth.clientSecret'+s) || document.getElementById('clientSecret'+s).value.trim()
+  const res=await window.api.oauth.exchange({code, clientId, clientSecret})
+  if(res.ok){
+    const tokens=await window.api.store.get('oauth.tokens')
+    CHANNELS[idx].tokens=tokens
+    CHANNELS[idx].connected=true
+    await window.api.store.set('oauth.tokens'+s,tokens)
+    setChannelConnected(idx,true)
+    showMsg(`✅ 채널 ${s} 연결 완료!`,'ok')
+    // 연결하자마자 채널 기본 정보 가져오기
+    const chRes=await window.api.youtube.getChannel(tokens)
+    if(chRes.ok){CHANNELS[idx].data=chRes.data;updateDashStats();updateSidebarChannels()}
+  }else{
+    showMsg('인증 실패: '+res.error,'err')
+  }
+}
+
+async function disconnect(idx){
+  const s=suffix(idx)
+  await window.api.store.delete('oauth.tokens'+s)
+  CHANNELS[idx].connected=false;CHANNELS[idx].tokens=null;CHANNELS[idx].data=null
+  setChannelConnected(idx,false)
+  showMsg(`채널 ${s} 연결이 해제되었습니다.`,'info')
+  updateDashStats();updateSidebarChannels()
+}
+
+function setChannelConnected(idx,val){
+  const s=suffix(idx)
+  document.getElementById('connOk'+s).style.display=val?'flex':'none'
+  document.getElementById('oauthForm'+s).style.display=val?'none':'block'
+  document.getElementById('badge'+s).textContent=val?'연결됨':'미연결'
+  document.getElementById('badge'+s).className='badge '+(val?'badge-green':'badge-red')
+  if(val&&CHANNELS[idx].data){
+    document.getElementById('connName'+s).textContent=CHANNELS[idx].data.snippet?.title||`채널 ${s}`
+  }
+  updateSidebarChannels()
+}
+
+async function saveKeys(){
+  const ck=document.getElementById('claudeKey').value.trim()
+  if(ck)await window.api.store.set('claude.apiKey',ck)
+  const gtts=document.getElementById('googleTtsKey').value.trim()
+  if(gtts)await window.api.store.set('googleTts.apiKey',gtts)
+  const ok=document.getElementById('openaiKey').value.trim()
+  if(ok)await window.api.store.set('openai.apiKey',ok)
+  const gk=document.getElementById('geminiKey').value.trim()
+  if(gk)await window.api.store.set('gemini.apiKey',gk)
+  const pk=document.getElementById('pexelsKey').value.trim()
+  if(pk)await window.api.store.set('pexels.apiKey',pk)
+  showMsg('✅ API 키가 저장되었습니다.','ok')
+}
+
+function showMsg(text,type){
+  const el=document.getElementById('settingsMsg')
+  const c=type==='ok'?'#22c55e':type==='err'?'#ef4444':'#60a5fa'
+  el.style.display='block';el.style.background=c+'15';el.style.border=`1px solid ${c}44`;el.style.color=c
+  el.textContent=text;setTimeout(()=>el.style.display='none',4000)
+}
+
+// ── 콘텐츠 기획 ─────────────────────────────────────────
+async function runPlan() {
+
+  const claudeKey = await window.api.store.get('claude.apiKey')
+  if (!claudeKey) { alert('Claude API Key를 먼저 설정해주세요.'); goPage('settings'); return }
+
+  const btn = document.getElementById('btnPlan')
+  btn.disabled = true; btn.textContent = '⏳ 기획 중...'
+  document.getElementById('planIdle').style.display = 'none'
+  document.getElementById('planResult').style.display = 'none'
+  document.getElementById('planErr').style.display = 'none'
+  document.getElementById('planProgress').style.display = 'block'
+
+  const planPFill = document.getElementById('planProgressFill')
+  planPFill.style.width = '20%'
+  document.getElementById('planProgressLabel').textContent = '자료 분석 중...'
+
+  const chIdx = parseInt(document.getElementById('planChSelect').value)
+  const channelInfo = CHANNELS[chIdx]?.data || null
+  const request = document.getElementById('planRequest').value.trim()
+  const planTargets = [...document.querySelectorAll('#planTargets input:checked')].map(el => el.value)
+  const planDurNum  = parseInt(document.getElementById('planDurNum')?.value) || 60
+  const planDurUnit = document.getElementById('planDurUnit')?.value || 'sec'
+  const planDurSec  = planDurUnit === 'min' ? planDurNum * 60 : planDurNum
+  const planRatio   = document.querySelector('input[name="planRatio"]:checked')?.value || '16:9'
+  const planContext = `타겟: ${planTargets.join(', ')||'일반'} / 영상길이: ${planDurSec}초 / 규격: ${planRatio}`
+
+  setTimeout(() => { planPFill.style.width = '55%'; document.getElementById('planProgressLabel').textContent = 'Claude AI 기획 중...' }, 1000)
+
+  const res = await window.api.claude.planContent({ apiKey: claudeKey, files: null, channelInfo, request: request ? `${request} (${planContext})` : planContext })
+
+  planPFill.style.width = '100%'
+  document.getElementById('planProgressLabel').textContent = '완료!'
+
+  if (!res.ok) {
+    document.getElementById('planErr').style.display = 'block'
+    document.getElementById('planErr').textContent = '❌ ' + res.error
+    btn.disabled = false; btn.textContent = '✨ AI 기획 시작'
+    return
+  }
+
+  renderPlanResult(res.data)
+  btn.disabled = false; btn.textContent = '✨ 재기획'
+}
+
+function renderPlanResult(d) {
+  const pc = {'높음':'#ef4444','중간':'#f59e0b','낮음':'#22c55e'}
+  const ec = {'쉬움':'#22c55e','보통':'#f59e0b','어려움':'#ef4444'}
+  const resultEl = document.getElementById('planResult')
+  resultEl.style.display = 'block'
+
+  window._planIdeas = d.ideas || []
+  resultEl.innerHTML = `<div class="fade-in">
+    <div class="card" style="margin-bottom:16px;border-color:#4c1d95">
+      <h3 style="font-size:14px;font-weight:700;color:#d2a8ff;margin-bottom:10px">✨ AI 콘텐츠 전략</h3>
+      <p style="font-size:13px;color:var(--text);line-height:1.7;background:#0a0518;padding:12px;border-radius:8px;border-left:3px solid #8b5cf6">${d.overview}</p>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:var(--lo);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px">
+      📋 영상 기획안 ${d.ideas?.length || 0}개
+    </div>
+
+    ${(d.ideas||[]).map((idea, i) => `
+    <div class="card" style="margin-bottom:14px;border-left:4px solid ${pc[idea.priority]||'#334155'}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="background:#1e0a3c;color:#d2a8ff;border:1px solid #4c1d95;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:700">#${i+1}</span>
+            <span class="badge" style="background:${pc[idea.priority]||'#334155'}22;color:${pc[idea.priority]||'#94a3b8'};border:1px solid ${pc[idea.priority]||'#334155'}55">우선순위 ${idea.priority||'중간'}</span>
+            <span class="badge" style="background:${ec[idea.effort]||'#334155'}22;color:${ec[idea.effort]||'#94a3b8'};border:1px solid ${ec[idea.effort]||'#334155'}55">난이도 ${idea.effort||'보통'}</span>
+            ${idea.duration ? `<span style="color:var(--mute);font-size:12px">⏱ ${idea.duration}</span>` : ''}
+          </div>
+          <div style="font-size:15px;font-weight:700;color:var(--hi);margin-bottom:4px">${idea.title}</div>
+          <div style="font-size:13px;color:var(--text);line-height:1.6">${idea.concept}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;margin-left:12px">
+          <button class="btn btn-blue btn-sm" onclick="sendIdeaToProducer(${i})">🎬 영상 제작</button>
+          <button class="btn btn-ghost btn-sm" onclick="saveIdeaToProjects(${i})" style="border-color:#8b5cf6;color:#d2a8ff">💾 저장</button>
+        </div>
+      </div>
+
+      ${idea.useFiles?.length ? `
+      <div style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--lo);margin-bottom:6px">📁 활용 파일</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">
+          ${idea.useFiles.map(f=>`<span style="background:#0a0f1e;border:1px solid var(--border);border-radius:5px;padding:3px 8px;font-size:11px;font-family:var(--mono);color:#79c0ff">${f}</span>`).join('')}
+        </div>
+      </div>` : ''}
+
+      ${idea.script_outline?.length ? `
+      <div style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--lo);margin-bottom:6px">📝 스크립트 구성</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${idea.script_outline.map((s,si)=>`<div style="display:flex;align-items:center;gap:5px"><span style="background:#0c1a3a;color:#93c5fd;border:1px solid #1e3a6e;border-radius:4px;padding:3px 9px;font-size:12px">${si+1}. ${s}</span>${si<idea.script_outline.length-1?'<span style="color:var(--mute);font-size:10px">→</span>':''}</div>`).join('')}
+        </div>
+      </div>` : ''}
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        ${idea.thumbnail ? `<div style="flex:1;min-width:200px;background:#0a0f1e;border-radius:7px;padding:10px 12px"><div style="font-size:11px;font-weight:700;color:var(--lo);margin-bottom:4px">🎨 썸네일</div><div style="font-size:12px;color:var(--text)">${idea.thumbnail}</div></div>` : ''}
+        ${idea.tags?.length ? `<div style="flex:1;min-width:200px;background:#0a0f1e;border-radius:7px;padding:10px 12px"><div style="font-size:11px;font-weight:700;color:var(--lo);margin-bottom:6px"># 태그</div><div style="display:flex;flex-wrap:wrap;gap:4px">${idea.tags.map(t=>`<span class="tag-pill">#${t}</span>`).join('')}</div></div>` : ''}
+      </div>
+    </div>`).join('')}
+
+    ${d.missingAssets?.length ? `
+    <div class="card" style="margin-bottom:14px;border-color:#78350f">
+      <h3 style="font-size:14px;font-weight:700;color:#fcd34d;margin-bottom:10px">📌 추가로 있으면 좋을 자료</h3>
+      ${d.missingAssets.map(m=>`<div style="display:flex;gap:8px;margin-bottom:6px;font-size:13px;color:var(--text)"><span style="color:#fcd34d">+</span>${m}</div>`).join('')}
+    </div>` : ''}
+
+    ${d.tip ? `
+    <div style="background:#0a0518;border:1px solid #4c1d95;border-radius:10px;padding:14px 16px">
+      <div style="font-size:12px;font-weight:700;color:#d2a8ff;margin-bottom:6px">💡 자료 활용 전략 팁</div>
+      <div style="font-size:13px;color:var(--text);line-height:1.7">${d.tip}</div>
+    </div>` : ''}
+  </div>`
+}
+
+
+// ── 프로젝트 관리 ─────────────────────────────────────────
+let PROJ_TAB = 'saved'
+
+function fmtDateTime(iso) {
+  if (!iso) return '-'
+  const d = new Date(iso)
+  return d.toLocaleDateString('ko-KR') + ' ' + d.toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'})
+}
+
+async function saveIdeaToProjects(idx) {
+  const idea = window._planIdeas?.[idx]
+  if (!idea) return
+  const proj = await window.api.projects.save({
+    ideaTitle: idea.title,
+    concept: idea.concept,
+    tags: idea.tags || [],
+    duration: idea.duration || '',
+    priority: idea.priority || '중간',
+    effort: idea.effort || '보통',
+    useFiles: idea.useFiles || [],
+    script_outline: idea.script_outline || [],
+    thumbnail: idea.thumbnail || '',
+    channelIdx: S.activeCh,
+    planData: idea
+  })
+  // 버튼 피드백
+  const btns = document.querySelectorAll(`button[onclick="saveIdeaToProjects(${idx})"]`)
+  btns.forEach(b => { b.textContent = '✅ 저장됨'; b.disabled = true })
+  await loadProjectList()
+}
+
+function switchProjTab(tab) {
+  PROJ_TAB = tab
+  document.querySelectorAll('.projTab').forEach(b => {
+    b.classList.remove('active')
+    b.style.borderColor = 'var(--mid)'
+  })
+  const active = document.getElementById('ptab_'+tab)
+  if (active) { active.classList.add('active'); active.style.borderColor = 'var(--blue)' }
+  if (tab === 'analysis') renderAnalysisHistory()
+  else renderProjectList(window._allProjects || [])
+}
+
+async function loadProjectList() {
+  const projects = await window.api.projects.list()
+  window._allProjects = projects
+  if (PROJ_TAB === 'analysis') {
+    await renderAnalysisHistory()
+  } else {
+    renderProjectList(projects)
+  }
+}
+
+async function renderAnalysisHistory() {
+  const wrap = document.getElementById('projListWrap')
+  if (!wrap) return
+  const histA = await window.api.analysis.history('A')
+  const histB = await window.api.analysis.history('B')
+
+  const all = [
+    ...histA.map(h => ({ ...h, suffix:'A', chName:'채널 A', color:'#ef4444' })),
+    ...histB.map(h => ({ ...h, suffix:'B', chName:'채널 B', color:'#388bfd' }))
+  ].sort((a,b) => new Date(b.savedAt) - new Date(a.savedAt))
+
+  if (!all.length) {
+    wrap.innerHTML = '<div style="text-align:center;padding:40px;color:var(--mute);font-size:13px">채널 분석 이력이 없습니다. 채널 분석을 실행해주세요.</div>'
+    return
+  }
+
+  wrap.innerHTML = all.map(h => {
+    const r = h.reportData || {}
+    const ch = h.channelData || {}
+    const subs = parseInt(ch.statistics?.subscriberCount||0).toLocaleString()
+    const views = parseInt(ch.statistics?.viewCount||0).toLocaleString()
+    return `<div class="card" style="margin-bottom:12px;border-left:4px solid ${h.color}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <span style="background:${h.color}22;color:${h.color};border:1px solid ${h.color}55;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:700">📊 ${h.chName}</span>
+            <span style="font-size:12px;color:var(--mute)">📅 ${fmtDateTime(h.savedAt)}</span>
+            ${r.score ? `<span style="background:#1e3a2e;color:#56d364;border:1px solid #166534;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:700">점수 ${r.score}점</span>` : ''}
+            ${r.growth ? `<span style="background:#1e0a3c;color:#d2a8ff;border:1px solid #4c1d95;border-radius:5px;padding:2px 8px;font-size:11px">성장 ${r.growth}</span>` : ''}
+          </div>
+          <div style="font-size:14px;font-weight:700;color:var(--hi);margin-bottom:4px">${ch.snippet?.title || h.chName}</div>
+          <div style="font-size:12px;color:var(--lo);margin-bottom:6px">구독자 ${subs} · 누적 조회수 ${views}</div>
+          ${r.summary ? `<div style="font-size:12px;color:var(--text);line-height:1.6;background:var(--raised);padding:8px 12px;border-radius:7px">${r.summary}</div>` : ''}
+        </div>
+        <button class="btn btn-ghost btn-sm" style="color:#f85149;border-color:#450a0a;flex-shrink:0" onclick="deleteAnalysisHistory('${h.suffix}','${h.id}')">🗑</button>
+      </div>
+    </div>`
+  }).join('')
+}
+
+async function deleteAnalysisHistory(suffix, id) {
+  if (!confirm('이 분석 이력을 삭제하시겠습니까?')) return
+  await window.api.analysis.deleteHistory(suffix, id)
+  await renderAnalysisHistory()
+}
+
+function renderProjectList(projects) {
+  const wrap = document.getElementById('projListWrap')
+  if (!wrap) return
+
+  const filtered = PROJ_TAB === 'all' ? projects
+    : projects.filter(p => {
+        if (PROJ_TAB === 'saved')    return p.status === 'saved'
+        if (PROJ_TAB === 'done')     return p.status === 'done'
+        if (PROJ_TAB === 'uploaded') return p.status === 'uploaded'
+        return true
+      })
+
+  if (!filtered.length) {
+    const msgs = { saved:'저장된 기획안이 없습니다. 콘텐츠 기획 탭에서 💾 저장 버튼을 눌러주세요.', done:'제작 완료된 영상이 없습니다.', uploaded:'유튜브 업로드 완료 항목이 없습니다.', all:'저장된 항목이 없습니다.' }
+    wrap.innerHTML = `<div style="text-align:center;padding:40px;color:var(--mute);font-size:13px">${msgs[PROJ_TAB]||''}</div>`
+    return
+  }
+
+  const statusColor = { saved:'#388bfd', producing:'#f59e0b', done:'#56d364', uploaded:'#d2a8ff' }
+  const statusLabel = { saved:'💾 저장됨', producing:'🎬 제작중', done:'✅ 제작완료', uploaded:'☁️ 업로드완료' }
+  const chLabel = ['채널 A','채널 B']
+
+  wrap.innerHTML = filtered.map(p => `
+    <div class="card" style="margin-bottom:12px;border-left:4px solid ${statusColor[p.status]||'#334155'}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:7px;flex-wrap:wrap">
+            <span style="background:${statusColor[p.status]}22;color:${statusColor[p.status]};border:1px solid ${statusColor[p.status]}55;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:700">${statusLabel[p.status]||p.status}</span>
+            <span class="badge badge-blue">${chLabel[p.channelIdx||0]||'채널 A'}</span>
+            <span style="font-size:11px;color:var(--mute)">⏱ ${p.duration||'?'}</span>
+            <span style="font-size:11px;color:var(--mute)">📅 저장: ${fmtDateTime(p.savedAt)}</span>
+            ${p.producedAt ? `<span style="font-size:11px;color:#56d364">🎬 제작: ${fmtDateTime(p.producedAt)}</span>` : ''}
+            ${p.uploadedAt ? `<span style="font-size:11px;color:#d2a8ff">☁️ 업로드: ${fmtDateTime(p.uploadedAt)}</span>` : ''}
+          </div>
+          <div style="font-size:14px;font-weight:700;color:var(--hi);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.ideaTitle}</div>
+          <div style="font-size:12px;color:var(--lo);line-height:1.6">${(p.concept||'').slice(0,100)}${(p.concept||'').length>100?'...':''}</div>
+          ${p.outputPath ? `<div style="font-size:11px;font-family:var(--mono);color:#79c0ff;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📁 ${p.outputPath}</div>` : ''}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+          ${p.status === 'saved' ? `<button class="btn btn-blue btn-sm" onclick="produceFromProject('${p.id}')">🎬 제작 시작</button>` : ''}
+          ${p.status === 'done'  ? `<button class="btn btn-blue btn-sm" onclick="uploadFromProject('${p.id}')">☁️ YouTube 업로드</button>` : ''}
+          ${p.status === 'done'  ? `<button class="btn btn-ghost btn-sm" onclick="openFile(this)" data-path="${p.outputPath||''}">📁 열기</button>` : ''}
+          ${p.status === 'uploaded' ? `<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="font-size:20px">☁️</div>${p.youtubeUrl ? `<a href="#" onclick="require && require('electron').shell.openExternal('${p.youtubeUrl||''}');return false;" style="font-size:10px;color:#79c0ff">링크</a>` : ''}</div>` : ''}
+          <button class="btn btn-ghost btn-sm" style="color:#f85149;border-color:#450a0a" onclick="deleteProject('${p.id}')">🗑</button>
+        </div>
+      </div>
+    </div>`).join('')
+}
+
+async function produceFromProject(projectId) {
+  const projects = window._allProjects || []
+  const proj = projects.find(p => p.id === projectId)
+  if (!proj) return
+  P.currentProjectId = projectId
+  await window.api.projects.update(projectId, { status:'producing' })
+  goPage('produce')
+  setTimeout(() => {
+    resetProduction()
+    document.getElementById('p1Topic').value = proj.ideaTitle || ''
+    document.getElementById('p1Purpose').value = proj.concept || ''
+  }, 50)
+}
+
+async function uploadFromProject(projectId) {
+  const projects = window._allProjects || []
+  const proj = projects.find(p => p.id === projectId)
+  if (!proj || !proj.outputPath) { showToast('영상 파일 경로가 없습니다.', '#ef4444'); return }
+
+  // 채널 선택 (간단 confirm)
+  const chLabel = CHANNELS[0].connected ? '채널 A' : (CHANNELS[1].connected ? '채널 B' : null)
+  if (!chLabel) { showToast('연결된 채널이 없습니다. 설정에서 연결해주세요.', '#ef4444'); return }
+  const chIdx = CHANNELS[0].connected ? 0 : 1
+  const ch = CHANNELS[chIdx]
+
+  const privacy = confirm('공개로 업로드하시겠습니까?\n확인: 공개 / 취소: 비공개') ? 'public' : 'private'
+
+  showToast('📤 YouTube 업로드 중...', '#388bfd')
+
+  const res = await window.api.youtube.upload({
+    tokens:        ch.tokens,
+    videoPath:     proj.outputPath,
+    title:         proj.ideaTitle || proj.outputPath.split(/[\\/]/).pop(),
+    description:   proj.concept  || '',
+    tags:          proj.tags     || [],
+    privacyStatus: privacy
+  })
+
+  if (res.ok) {
+    await window.api.projects.update(projectId, {
+      status: 'uploaded',
+      uploadedAt: new Date().toISOString(),
+      youtubeUrl: res.url
+    })
+    await loadProjectList()
+    showToast('✅ YouTube 업로드 완료!', '#22c55e')
+  } else {
+    showToast('업로드 실패: ' + res.error, '#ef4444')
+  }
+}
+
+async function markUploaded(projectId) {
+  await window.api.projects.update(projectId, {
+    status: 'uploaded',
+    uploadedAt: new Date().toISOString()
+  })
+  await loadProjectList()
+}
+
+function openFile(btn) {
+  const p = typeof btn === 'string' ? btn : btn.dataset.path
+  if (p) window.api.shell.showFile(p)
+}
+
+async function deleteProject(projectId) {
+  if (!confirm('이 항목을 삭제하시겠습니까?')) return
+  await window.api.projects.delete(projectId)
+  await loadProjectList()
+}
+
+// 콘텐츠 기획 → 영상 제작으로 아이디어 전달
+function sendIdeaToProducer(idx) {
+  const idea = window._planIdeas?.[idx]
+  if (!idea) return
+  goPage('produce')
+  setTimeout(() => {
+    resetProduction()
+    document.getElementById('p1Topic').value = idea.title || ''
+    document.getElementById('p1Purpose').value = idea.concept || ''
+    checkStep1()
+  }, 50)
+}
+
+// ── 영상 제작 상태 ───────────────────────────────────────
+const P = {
+  step: 1,
+  currentProjectId: null,
+  selectedScript: null,   // 0 or 1 (선택된 스크립트 인덱스)
+  scriptData: null,       // 최종 선택된 스크립트 데이터
+  twoScripts: null,       // [script0, script1]
+  selectedVoiceId: null,
+  selectedVoiceName: null,
+  outputDir: '',
+  outputPath: '',
+  p2AssetIndex: null,     // STEP2에서 분석된 자산 인덱스
+  p2Folder: ''
+}
+
+function goProduceStep(n) {
+  P.step = n
+  // step 4 이상은 모두 produceStep4 뷰 사용
+  const stepCount = 7
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('produceStep'+i)
+    if (el) el.style.display = (i === Math.min(n, 4)) ? 'block' : 'none'
+  }
+  for (let i = 1; i <= stepCount; i++) {
+    const pill = document.getElementById('stepPill'+i)
+    if (!pill) continue
+    pill.classList.remove('active','done')
+    if (i === n) pill.classList.add('active')
+    else if (i < n) pill.classList.add('done')
+  }
+  if (n === 3) loadVoices()
+}
+
+function checkStep1() {
+  const v = document.getElementById('p1Topic').value.trim()
+  document.getElementById('p1TopicErr').style.display = v ? 'none' : 'block'
+  document.getElementById('btnStep1Next').disabled = !v
+}
+
+function step1Next() {
+  const topic = document.getElementById('p1Topic').value.trim()
+  if (!topic) { document.getElementById('p1TopicErr').style.display = 'block'; return }
+  goProduceStep(2)
+}
+
+async function selectP2Folder() {
+  const res = await window.api.dialog.selectFolder()
+  if (!res.ok) return
+  P.p2Folder = res.path
+  document.getElementById('p2FolderEmpty').style.display = 'none'
+  document.getElementById('p2FolderSelected').style.display = 'block'
+  document.getElementById('p2FolderPath').textContent = res.path
+  // 빠른 스캔으로 파일 수 표시
+  try {
+    const scan = await window.api.files.scan(res.path)
+    if (scan.ok) {
+      const d = scan.data
+      document.getElementById('p2FolderStats').textContent = `이미지 ${d.images.length}개 · 영상 ${d.videos.length}개 · 문서 ${d.docs.length}개`
+    }
+  } catch(_) {}
+  // 기존 인덱스 있으면 자동 로드
+  try {
+    const idx = await window.api.assets.loadIndex(res.path)
+    if (idx.ok && idx.index) {
+      P.p2AssetIndex = idx.index
+      const s = idx.index.stats || {}
+      document.getElementById('p2IndexStatus').style.display = 'block'
+      document.getElementById('p2IndexStatus').textContent = `✅ 저장된 분석 인덱스 로드 완료 — 제품샷 ${s.productShots||0}개 · 이미지 ${s.total||0}개`
+    }
+  } catch(_) {}
+}
+
+function clearP2Folder() {
+  P.p2Folder = ''; P.p2AssetIndex = null
+  document.getElementById('p2FolderEmpty').style.display = 'block'
+  document.getElementById('p2FolderSelected').style.display = 'none'
+  document.getElementById('p2IndexStatus').style.display = 'none'
+}
+
+async function analyzeP2Folder(force) {
+  if (!P.p2Folder) return
+  const btn = document.getElementById('p2BtnAnalyze')
+  btn.disabled = true
+  const bar = document.getElementById('p2AnalyzeBar')
+  bar.style.display = 'block'
+  window.api.assets.onProgress(d => {
+    document.getElementById('p2AnalyzeFill').style.width = d.pct + '%'
+    document.getElementById('p2AnalyzeLabel').textContent = d.msg
+    document.getElementById('p2AnalyzePct').textContent = d.pct + '%'
+  })
+  const res = await window.api.assets.analyzeFolder({ folderPath: P.p2Folder, forceReanalyze: !!force })
+  window.api.assets.offProgress()
+  btn.disabled = false
+  if (res.ok) {
+    P.p2AssetIndex = res.index
+    const s = res.index.stats || {}
+    document.getElementById('p2IndexStatus').style.display = 'block'
+    document.getElementById('p2IndexStatus').textContent = `✅ 분석 완료 — 제품샷 ${s.productShots||0}개 · 총 ${s.total||0}개`
+  } else {
+    showToast('분석 오류: ' + res.error, '#ef4444')
+  }
+}
+
+function step2Next() {
+  goProduceStep(3)
+  runScriptGeneration()
+}
+
+async function runScriptGeneration() {
+  document.getElementById('p3Generating').style.display = 'block'
+  document.getElementById('p3Scripts').style.display = 'none'
+
+  const fill = document.getElementById('p3GenFill')
+  fill.style.width = '0%'
+  setTimeout(() => fill.style.width = '30%', 100)
+  setTimeout(() => fill.style.width = '65%', 8000)
+
+  const claudeKey = await window.api.store.get('claude.apiKey')
+  if (!claudeKey) {
+    showToast('Claude API Key를 설정 탭에서 먼저 입력해주세요', '#ef4444')
+    goProduceStep(1); return
+  }
+
+  const topic   = document.getElementById('p1Topic').value.trim()
+  const purpose = document.getElementById('p1Purpose').value.trim()
+  // 타겟·길이·규격은 콘텐츠 기획 페이지에서 가져옴
+  const targets = [...document.querySelectorAll('#planTargets input:checked')].map(el => el.value)
+  const durNum  = parseInt(document.getElementById('planDurNum')?.value) || 60
+  const durUnit = document.getElementById('planDurUnit')?.value || 'sec'
+  const durSec  = durUnit === 'min' ? durNum * 60 : durNum
+  const ratio   = document.querySelector('input[name="planRatio"]:checked')?.value || '16:9'
+  const assetIndex = P.p2AssetIndex
+
+  document.getElementById('p3GenStatus').textContent = 'Claude가 스크립트 2개를 동시에 작성하는 중...'
+
+  const idea = { title: topic, concept: `${purpose ? '목적: ' + purpose + ' / ' : ''}타겟: ${targets.join(', ')||'일반'} / 영상길이: ${durSec}초 / 규격: ${ratio}` }
+
+  const [res1, res2] = await Promise.all([
+    window.api.claude.generateScript({ apiKey: claudeKey, idea, channelInfo: CHANNELS[S.activeCh]?.data || null, assetIndex }),
+    window.api.claude.generateScript({ apiKey: claudeKey, idea: { ...idea, concept: idea.concept + ' / 다른 스타일의 대안 스크립트' }, channelInfo: CHANNELS[S.activeCh]?.data || null, assetIndex })
+  ])
+
+  fill.style.width = '100%'
+
+  if (!res1.ok && !res2.ok) {
+    showToast('스크립트 생성 오류: ' + (res1.error || res2.error), '#ef4444')
+    goProduceStep(2); return
+  }
+
+  P.twoScripts = [res1.ok ? res1.data : res2.data, res2.ok ? res2.data : res1.data]
+  P.selectedScript = null
+
+  setTimeout(() => {
+    document.getElementById('p3Generating').style.display = 'none'
+    document.getElementById('p3Scripts').style.display = 'block'
+    renderScriptCards()
+  }, 400)
+}
+
+function renderScriptCards() {
+  const cards = document.getElementById('p3ScriptCards')
+  cards.innerHTML = (P.twoScripts || []).map((s, i) => `
+    <div class="idea-card${P.selectedScript === i ? ' selected' : ''}" id="scard${i}" onclick="selectScript(${i})" style="cursor:pointer">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span style="background:#0c1a3a;color:#79c0ff;border:1px solid #1e3a6e;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:700">안 ${i+1}</span>
+        <span style="font-size:12px;color:var(--mute)">${(s.segments||[]).length}개 세그먼트</span>
+      </div>
+      <div style="font-size:14px;font-weight:700;color:var(--hi);margin-bottom:6px;line-height:1.4">${s.title||'제목 없음'}</div>
+      <div style="font-size:12px;color:var(--lo);line-height:1.6">${(s.description||'').slice(0,100)}${(s.description||'').length>100?'...':''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px">
+        ${(s.segments||[]).slice(0,3).map(seg=>`<div style="background:var(--raised);border-radius:5px;padding:3px 8px;font-size:11px;color:var(--mute)">${(seg.caption||seg.text||'').slice(0,18)}</div>`).join('')}
+      </div>
+    </div>`).join('')
+}
+
+function selectScript(idx) {
+  P.selectedScript = idx
+  P.scriptData = P.twoScripts[idx]
+  // 카드 선택 표시
+  document.querySelectorAll('#p3ScriptCards .idea-card').forEach((el, i) => {
+    el.classList.toggle('selected', i === idx)
+    el.style.borderColor = i === idx ? 'var(--blue)' : 'var(--border)'
+  })
+  // 상세 편집 영역 표시
+  document.getElementById('p3NeedSelect').style.display = 'none'
+  document.getElementById('p3ScriptDetail').style.display = 'block'
+  document.getElementById('p3Title').value = P.scriptData.title || ''
+  document.getElementById('p3Desc').value  = P.scriptData.description || ''
+  renderP3Segments(P.scriptData.segments || [])
+}
+
+function renderP3Segments(segments) {
+  const list = document.getElementById('p3SegmentList')
+  list.innerHTML = segments.map((seg, i) => `
+    <div class="seg-card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div style="background:#0c1a3a;color:#79c0ff;border:1px solid #1e3a6e;border-radius:5px;padding:3px 9px;font-size:11px;font-weight:700">세그먼트 ${seg.order||i+1}</div>
+        ${seg.primaryAsset ? `<div style="background:#0a1f0a;color:#56d364;border:1px solid #166534;border-radius:5px;padding:3px 9px;font-size:11px">🖼 ${seg.primaryAsset}</div>` : ''}
+        ${seg.nbPrompt ? `<div style="background:#1a0a2e;color:#d2a8ff;border:1px solid #4c1d95;border-radius:5px;padding:3px 9px;font-size:11px">🍌 이미지 프롬프트</div>` : ''}
+      </div>
+      <div style="font-size:11px;font-weight:700;color:var(--lo);margin-bottom:4px">📝 나레이션</div>
+      <textarea id="segText${i}" class="input" rows="3" style="resize:vertical;font-size:13px;line-height:1.7;margin-bottom:8px">${seg.text||''}</textarea>
+      <details>
+        <summary style="font-size:11px;font-weight:700;color:var(--mute);cursor:pointer;user-select:none">🍌 이미지/영상 프롬프트 편집</summary>
+        <div style="margin-top:6px">
+          <div style="font-size:11px;color:var(--mute);margin-bottom:3px">이미지 생성 프롬프트 (영문)</div>
+          <textarea id="segNbPrompt${i}" class="input" rows="2" style="resize:vertical;font-size:12px;font-family:var(--mono);background:#0a0518">${seg.nbPrompt||''}</textarea>
+          <div style="font-size:11px;color:var(--mute);margin-top:6px;margin-bottom:3px">Veo3 움직임 프롬프트 (영문, 선택)</div>
+          <textarea id="segVeoPrompt${i}" class="input" rows="1" style="resize:vertical;font-size:12px;font-family:var(--mono);background:#0a0518">${seg.veoPrompt||''}</textarea>
+        </div>
+      </details>
+    </div>`).join('')
+}
+
+async function regenScripts() {
+  P.selectedScript = null
+  document.getElementById('p3ScriptDetail').style.display = 'none'
+  document.getElementById('p3NeedSelect').style.display = 'block'
+  document.getElementById('p3Scripts').style.display = 'none'
+  document.getElementById('p3Generating').style.display = 'block'
+  document.getElementById('p3GenFill').style.width = '0%'
+  await runScriptGeneration()
+}
+
+async function approveAndProduce() {
+  if (!P.selectedVoiceId) { showToast('음성을 선택해주세요', '#f59e0b'); return }
+  if (!P.outputDir) { showToast('저장 폴더를 선택해주세요', '#f59e0b'); return }
+  // 편집 내용 반영
+  if (P.scriptData?.segments) {
+    P.scriptData.segments.forEach((seg, i) => {
+      const ta  = document.getElementById('segText'+i)
+      const nb  = document.getElementById('segNbPrompt'+i)
+      const veo = document.getElementById('segVeoPrompt'+i)
+      if (ta)  seg.text      = ta.value
+      if (nb)  seg.nbPrompt  = nb.value
+      if (veo) seg.veoPrompt = veo.value
+    })
+    P.scriptData.title       = document.getElementById('p3Title').value || P.scriptData.title
+    P.scriptData.description = document.getElementById('p3Desc').value  || P.scriptData.description
+  }
+  startProduction()
+}
+
+async function loadVoices() {
+  var elReady   = document.getElementById('voiceReady')
+  var elLoading = document.getElementById('voiceLoading')
+  var elErr     = document.getElementById('voiceErr')
+  var elList    = document.getElementById('voiceList')
+  var elFilter  = document.getElementById('voiceLangFilter')
+
+  if (elReady)   elReady.style.display   = 'none'
+  if (elErr)     elErr.style.display     = 'none'
+  if (elFilter)  elFilter.style.display  = 'none'
+  if (elList)  { elList.style.display    = 'none'; elList.innerHTML = '' }
+  var googleTtsKey = ''
+  try { googleTtsKey = (await window.api.store.get('googleTts.apiKey')) || '' } catch(e) {}
+  var isGoogle = googleTtsKey && googleTtsKey.length > 20
+  if (elLoading) { elLoading.style.display = 'block'; elLoading.textContent = isGoogle ? '⏳ Google Cloud TTS 음성 목록 불러오는 중...' : '⏳ Edge TTS 음성 목록 불러오는 중...' }
+
+  var res
+  try { res = await window.api.elevenlabs.getVoices(googleTtsKey || 'edge-tts') }
+  catch(e) { res = { ok: false, error: e.message } }
+
+  if (elLoading) elLoading.style.display = 'none'
+
+  if (!res || !res.ok || !res.voices || !res.voices.length) {
+    if (elErr) { elErr.style.display = 'block'; elErr.textContent = '❌ 음성 목록 로드 실패: ' + (res?.error || '알 수 없는 오류') }
+    return
+  }
+
+  // voices → data 형식으로 통일
+  res.data = res.voices.map(v => ({
+    voice_id: v.voice_id,
+    name: v.name,
+    language: v.labels?.language || '한국어',
+    style: v.labels?.style || '',
+    provider: v.labels?.provider || 'Edge'
+  }))
+
+  if (!res.data.length) {
+    if (elErr) { elErr.style.display = 'block'; elErr.textContent = '❌ 응답 오류 - API Key를 확인해주세요' }
+    return
+  }
+
+  // 언어 목록 추출
+  window._allVoices = res.data
+  var langs = {}
+  res.data.forEach(function(v) {
+    var l = v.language || ''
+    if (l) langs[l] = (langs[l] || 0) + 1
+  })
+
+  // 언어 필터 버튼 생성
+  if (elFilter) {
+    var filterHtml = '<span style="font-size:12px;color:var(--mute);margin-right:6px">언어:</span>'
+    filterHtml += '<button class="btn btn-ghost btn-sm voiceLangBtn active" data-lang="" onclick="filterVoices(this, \'\')">전체 (' + res.data.length + ')</button>'
+    // 한국어 우선 정렬
+    var langKeys = Object.keys(langs).sort(function(a,b) {
+      if (a === 'ko' || a === 'korean') return -1
+      if (b === 'ko' || b === 'korean') return 1
+      return a.localeCompare(b)
+    })
+    langKeys.forEach(function(l) {
+      var label = l === 'ko' || l === 'korean' ? '🇰🇷 한국어' :
+                  l === 'en' || l === 'english' ? '🇺🇸 영어' :
+                  l === 'ja' || l === 'japanese' ? '🇯🇵 일본어' :
+                  l === 'zh' || l === 'chinese' ? '🇨🇳 중국어' :
+                  l === 'es' || l === 'spanish' ? '🇪🇸 스페인어' :
+                  l === 'fr' || l === 'french'  ? '🇫🇷 프랑스어' :
+                  l === 'de' || l === 'german'  ? '🇩🇪 독일어' : l
+      filterHtml += '<button class="btn btn-ghost btn-sm voiceLangBtn" data-lang="' + l + '" onclick="filterVoices(this, \'' + l + '\')">' + label + ' (' + langs[l] + ')</button>'
+    })
+    elFilter.innerHTML = filterHtml
+    elFilter.style.display = 'flex'
+    elFilter.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px'
+  }
+
+  renderVoiceList(res.data)
+
+  var savedOut
+  try { savedOut = await window.api.store.get('video.outputDir') } catch(e) { savedOut = null }
+  if (savedOut) { P.outputDir = savedOut; var elOD = document.getElementById('outputDir'); if (elOD) elOD.value = savedOut }
+}
+
+function selectVoice(id, name) {
+  P.selectedVoiceId   = id
+  P.selectedVoiceName = name
+  document.querySelectorAll('.voice-card').forEach(function(el) {
+    el.classList.remove('selected')
+  })
+  var card = document.getElementById('vc_' + id)
+  if (card) card.classList.add('selected')
+}
+
+function filterVoices(btn, lang) {
+  document.querySelectorAll('.voiceLangBtn').forEach(function(b) { b.classList.remove('active') })
+  btn.classList.add('active')
+  var filtered = lang ? window._allVoices.filter(function(v) { return v.language === lang }) : window._allVoices
+  renderVoiceList(filtered)
+}
+
+function renderVoiceList(voices) {
+  var elList = document.getElementById('voiceList')
+  if (!elList) return
+  var langBadgeColor = { ko:'#1e3a2e', korean:'#1e3a2e', en:'#1e2a3a', english:'#1e2a3a', ja:'#2e1e1e', japanese:'#2e1e1e' }
+  var langLabel = {
+    ko:'🇰🇷', korean:'🇰🇷', en:'🇺🇸', english:'🇺🇸',
+    ja:'🇯🇵', japanese:'🇯🇵', zh:'🇨🇳', chinese:'🇨🇳',
+    es:'🇪🇸', fr:'🇫🇷', de:'🇩🇪'
+  }
+  elList.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px'
+  elList.innerHTML = voices.slice(0, 40).map(function(v) {
+    var sn = (v.name||'').replace(/['"<>&]/g, '_')
+    var si = (v.voice_id || v.id || '').replace(/['"<>&]/g, '_')
+    var flag = v.language ? (langLabel[v.language] || '🌐') : '🇰🇷'
+    var badge = '<span style="font-size:10px;margin-left:4px;opacity:0.8">' + flag + ' ' + (v.language||'한국어') + '</span>'
+    var styleBadge = v.style ? '<span style="font-size:11px;color:var(--mute)">' + v.style + '</span>' : ''
+    var providerBadge = v.provider === 'Google'
+      ? '<span style="font-size:10px;background:#1a3a5c;color:#60b4ff;border-radius:3px;padding:1px 5px;margin-left:4px">Google</span>'
+      : '<span style="font-size:10px;background:#1e2e1e;color:#4caf7d;border-radius:3px;padding:1px 5px;margin-left:4px">Edge</span>'
+    return '<div class="voice-card" id="vc_' + si + '" data-vid="' + si + '" data-vname="' + sn + '" onclick="selectVoice(this.dataset.vid, this.dataset.vname)">'
+         + '<div style="display:flex;align-items:center;justify-content:space-between">'
+         + '<div style="font-size:13px;font-weight:600;color:var(--hi)">' + (v.name||si) + '</div>'
+         + badge
+         + '</div>'
+         + '<div style="font-size:11px;color:var(--mute);margin-top:2px">' + styleBadge + providerBadge + '</div>'
+         + '</div>'
+  }).join('')
+}
+
+
+
+function toggleBgmOptions() {
+  const checked = document.getElementById('bgmEnabled')?.checked
+  const opts = document.getElementById('bgmOptions')
+  if (opts) opts.style.display = checked ? 'block' : 'none'
+}
+
+function selectRatio(val) {
+  const map = { '16:9':'ratioLbl_169', '9:16':'ratioLbl_916', '4:5':'ratioLbl_45', '1:1':'ratioLbl_11' }
+  Object.entries(map).forEach(([r, id]) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    const active = r === val
+    el.style.border = active ? '2px solid var(--blue)' : '2px solid var(--mid)'
+    el.style.background = active ? '#0c1a3a' : 'var(--raised)'
+    el.querySelector('input').checked = active
+  })
+}
+function selectPlanRatio(val) {
+  const map = { '16:9':'planRatioLbl_169', '9:16':'planRatioLbl_916', '4:5':'planRatioLbl_45', '1:1':'planRatioLbl_11' }
+  Object.entries(map).forEach(([r, id]) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    const active = r === val
+    el.style.border = active ? '2px solid var(--blue)' : '2px solid var(--mid)'
+    el.style.background = active ? '#0c1a3a' : 'var(--raised)'
+    el.querySelector('input').checked = active
+  })
+}
+
+async function selectShowerRefImage() {
+  const res = await window.api.dialog.selectImageFile()
+  if (res.ok) document.getElementById('showerRefPath').value = res.path
+}
+function clearShowerRefImage() {
+  document.getElementById('showerRefPath').value = ''
+}
+
+async function selectBgmFile() {
+  const res = await window.api.dialog.selectAudioFile()
+  if (!res.ok) return
+  document.getElementById('bgmPath').value = res.path
+}
+
+function clearBgmFile() {
+  document.getElementById('bgmPath').value = ''
+  document.getElementById('bgmEnabled').checked = false
+  toggleBgmOptions()
+}
+
+function toggleSubtitleOptions() {
+  const checked = document.getElementById('subtitleEnabled')?.checked
+  const opts    = document.getElementById('subtitleOptions')
+  if (opts) opts.style.opacity = checked ? '1' : '0.4'
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const cb = document.getElementById('subtitleEnabled')
+  if (cb) cb.addEventListener('change', toggleSubtitleOptions)
+})
+
+async function selectOutputDir() {
+  const res = await window.api.dialog.selectOutputDir()
+  if (!res.ok) return
+  P.outputDir = res.path
+  document.getElementById('outputDir').value = res.path
+  await window.api.store.set('video.outputDir', res.path)
+}
+
+async function startProduction() {
+  goProduceStep(4)
+  document.getElementById('produceRunning').style.display = 'block'
+  document.getElementById('produceDone').style.display = 'none'
+  document.getElementById('produceError').style.display = 'none'
+  document.getElementById('produceLog').innerHTML = ''
+
+  // 단계 뱃지 초기화
+  const steps = [
+    { key:'tts',      label:'🎙 음성' },
+    { key:'img_gen',  label:'🍌 이미지' },
+    { key:'veo3',     label:'🎬 Veo3' },
+    { key:'video',    label:'🎬 클립' },
+    { key:'subtitle', label:'💬 자막' },
+    { key:'concat',   label:'🔗 합치기' },
+    { key:'done',     label:'✅ 완료' }
+  ]
+  document.getElementById('produceStepList').innerHTML = steps.map(s =>
+    `<span class="step-badge wait" id="sbadge_${s.key}">${s.label}</span>`).join('')
+
+  // progress 리스너
+  window.api.video.offProgress()
+  window.api.video.onProgress(({ pct, msg, step }) => {
+    document.getElementById('producePrgFill').style.width = pct + '%'
+    document.getElementById('producePrgPct').textContent = pct + '%'
+    document.getElementById('producePrgLabel').textContent = msg
+    document.getElementById('produceStatusText').textContent = msg
+    const emojiMap = { tts:'🎙', img_gen:'🍌', veo3:'🎬', video:'🎬', subtitle:'💬', concat:'🔗', done:'✅' }
+    if (emojiMap[step]) document.getElementById('produceEmoji').textContent = emojiMap[step]
+    const curIdx = steps.findIndex(x=>x.key===step)
+    steps.forEach((s, si) => {
+      const el = document.getElementById('sbadge_'+s.key)
+      if (!el) return
+      el.className = 'step-badge ' + (si === curIdx ? 'active' : si < curIdx ? 'done' : 'wait')
+    })
+    // 로그 추가
+    const log = document.getElementById('produceLog')
+    if (log) {
+      const line = document.createElement('div')
+      line.style.cssText = 'margin-bottom:2px;color:' + (step==='done'?'#56d364':'var(--text)')
+      line.textContent = '[' + new Date().toLocaleTimeString('ko-KR',{hour12:false}) + '] ' + msg
+      log.appendChild(line); log.scrollTop = log.scrollHeight
+    }
+  })
+
+  const claudeKey       = await window.api.store.get('claude.apiKey')
+  const googleTtsKey    = await window.api.store.get('googleTts.apiKey') || ''
+  const elevenKey       = googleTtsKey || 'edge-tts'
+  const subtitleEnabled = document.getElementById('subtitleEnabled')?.checked !== false
+  const subtitleSize    = parseInt(document.getElementById('subtitleSize')?.value || '44')
+  const bgmEnabled      = document.getElementById('bgmEnabled')?.checked
+  const bgmPath         = bgmEnabled ? (document.getElementById('bgmPath')?.value || '') : ''
+  const bgmVolume       = parseInt(document.getElementById('bgmVolume')?.value || '12') / 40
+
+  const aspectRatio = document.querySelector('input[name="planRatio"]:checked')?.value || '16:9'
+
+  const referenceShowerImage = document.getElementById('showerRefPath')?.value || null
+
+  // 설치 관련 스크립트에 수전 참고 이미지 미업로드 시 알림
+  const hasInstallScene = (P.scriptData?.segments||[]).some(s =>
+    ['설치','수전','돌리','끼우','연결','분리','공구','도구'].some(k => (s.text||'').includes(k))
+  )
+  if (hasInstallScene && !referenceShowerImage && !(P.p2AssetIndex?.assets||[]).some(a => a.description?.match(/수전|샤워기/i) || a.assetType==='diagram')) {
+    const go = confirm('설치 장면이 감지됐지만 수전 참고 이미지가 없습니다.\n수전 형태를 참고할 이미지를 업로드하면 더 정확한 장면을 생성할 수 있습니다.\n\n이대로 진행하시겠습니까?')
+    if (!go) { goProduceStep(3); return }
+  }
+
+  const res = await window.api.video.produce({
+    claudeKey, elevenKey,
+    scriptData: P.scriptData,
+    assetIndex: P.p2AssetIndex,
+    voiceId: P.selectedVoiceId,
+    outputDir: P.outputDir,
+    subtitleEnabled,
+    subtitleSize,
+    bgmPath: bgmPath || null,
+    bgmVolume,
+    aspectRatio,
+    referenceShowerImage: referenceShowerImage || null
+  })
+
+  window.api.video.offProgress()
+
+  if (!res.ok) {
+    document.getElementById('produceRunning').style.display = 'none'
+    document.getElementById('produceError').style.display = 'block'
+    document.getElementById('produceErrMsg').textContent = res.error
+    return
+  }
+
+  P.outputPath = res.path
+  // 프로젝트 상태 → done 업데이트
+  if (P.currentProjectId) {
+    await window.api.projects.update(P.currentProjectId, {
+      status: 'done',
+      producedAt: new Date().toISOString(),
+      outputPath: res.path
+    })
+    await loadProjectList()
+  }
+  document.getElementById('produceRunning').style.display = 'none'
+  document.getElementById('produceDone').style.display = 'block'
+  document.getElementById('doneTitle').textContent = P.scriptData?.title || ''
+  document.getElementById('donePathBox').textContent = res.path
+  document.getElementById('doneScriptInfo').innerHTML = `
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">${P.scriptData?.title}</div>
+    <div style="font-size:12px;color:var(--lo);margin-bottom:10px">${P.scriptData?.description||''}</div>
+    ${P.scriptData?.tags?.length ? '<div style="display:flex;flex-wrap:wrap;gap:5px">'+P.scriptData.tags.map(t=>`<span class="tag-pill">#${t}</span>`).join('')+'</div>' : ''}
+  `
+  // AI 오류가 있으면 경고 표시
+  const aiErrEl = document.getElementById('doneAiErrors')
+  if (aiErrEl) {
+    if (res.aiErrors && res.aiErrors.length) {
+      aiErrEl.style.display = 'block'
+      aiErrEl.innerHTML = `<div style="font-size:12px;color:#f59e0b;font-weight:600;margin-bottom:6px">⚠️ AI 생성 실패 ${res.aiErrors.length}건 — 폴백 이미지 사용됨</div>`
+        + res.aiErrors.map(e=>`<div style="font-size:11px;color:#fbbf24;opacity:0.8">${e}</div>`).join('')
+        + `<div style="font-size:11px;color:#92400e;margin-top:6px">💡 Gemini 쿼터 초과 또는 API 플랜을 확인하세요 → ai.google.dev/rate-limit</div>`
+    } else {
+      aiErrEl.style.display = 'none'
+    }
+  }
+}
+
+function openOutputFolder() {
+  if (P.outputPath) window.api.shell.showFile(P.outputPath)
+}
+
+async function uploadDoneVideo() {
+  const chIdx = parseInt(document.getElementById('doneUploadCh')?.value || '0')
+  const ch = CHANNELS[chIdx]
+  if (!ch.connected || !ch.tokens) {
+    showToast(`채널 ${chIdx===0?'A':'B'}가 연결되지 않았습니다. 설정에서 연결해주세요.`, '#ef4444')
+    return
+  }
+  if (!P.outputPath) { showToast('업로드할 영상 경로가 없습니다.', '#ef4444'); return }
+
+  const btn = document.getElementById('btnDoneUpload')
+  const statusEl = document.getElementById('doneUploadStatus')
+  btn.disabled = true
+  btn.textContent = '⏳ 업로드 중...'
+  statusEl.style.display = 'block'
+  statusEl.style.background = '#0c1a3a'
+  statusEl.style.border = '1px solid #1e3a6e'
+  statusEl.style.color = '#93c5fd'
+  statusEl.textContent = '📤 YouTube에 업로드 중입니다. 파일 크기에 따라 수분이 걸릴 수 있습니다...'
+
+  const privacy = document.getElementById('donePrivacy')?.value || 'private'
+  const title   = P.scriptData?.title || '영상'
+  const desc    = P.scriptData?.description || ''
+  const tags    = P.scriptData?.tags || []
+
+  const res = await window.api.youtube.upload({
+    tokens:        ch.tokens,
+    videoPath:     P.outputPath,
+    title, description: desc, tags,
+    privacyStatus: privacy
+  })
+
+  btn.disabled = false
+
+  if (res.ok) {
+    btn.textContent = '✅ 업로드 완료'
+    statusEl.style.background = '#052e16'
+    statusEl.style.border = '1px solid #166534'
+    statusEl.style.color = '#4ade80'
+    statusEl.innerHTML = `✅ 업로드 완료! <a href="${res.url}" style="color:#79c0ff;text-decoration:underline" onclick="require('electron').shell.openExternal('${res.url}');return false;">${res.url}</a>`
+    if (P.currentProjectId) {
+      await window.api.projects.update(P.currentProjectId, {
+        status: 'uploaded',
+        uploadedAt: new Date().toISOString(),
+        youtubeUrl: res.url
+      })
+    }
+    showToast('YouTube 업로드 완료!', '#22c55e')
+  } else {
+    btn.textContent = '☁️ YouTube에 업로드'
+    statusEl.style.background = '#450a0a'
+    statusEl.style.border = '1px solid #7f1d1d'
+    statusEl.style.color = '#fca5a5'
+    statusEl.textContent = '❌ 업로드 실패: ' + res.error
+    showToast('업로드 실패: ' + res.error, '#ef4444')
+  }
+}
+
+function resetProduction() {
+  P.step = 1; P.scriptData = null; P.twoScripts = null; P.selectedScript = null
+  P.selectedVoiceId = null; P.p2AssetIndex = null; P.p2Folder = ''
+  document.getElementById('p1Topic').value = ''
+  document.getElementById('p1Purpose').value = ''
+  document.getElementById('p2FolderEmpty').style.display = 'block'
+  document.getElementById('p2FolderSelected').style.display = 'none'
+  document.getElementById('p3Generating').style.display = 'none'
+  document.getElementById('p3Scripts').style.display = 'none'
+  goProduceStep(1)
+}
+
+// ── 초기화 ────────────────────────────────────────
+async function init(){
+  if(!window.api)return
+  // 저장된 자료 폴더 복원
+  // 저장된 채널 분석 결과 복원
+  for (const [i, s] of [['0','A'],['1','B']]) {
+    const saved = await window.api.analysis.load(s)
+    if (saved) {
+      const idx = parseInt(i)
+      if (saved.channelData) { CHANNELS[idx].data = saved.channelData; CHANNELS[idx].analyzed = true }
+      if (saved.videosData)  { CHANNELS[idx].videos = saved.videosData; CHANNELS[idx].videosData = saved.videosData }
+      if (saved.reportData)  { CHANNELS[idx].report = saved.reportData; CHANNELS[idx].aiReport   = saved.reportData }
+    }
+  }
+  // 현재 활성 채널(0=A) 데이터를 S에 세팅
+  S.videosData = CHANNELS[0].videosData || null
+  S.aiReport   = CHANNELS[0].aiReport   || null
+
+  // 복원된 데이터 화면에 렌더링
+  if (S.aiReport && S.videosData) {
+    document.getElementById('analyzeIdle').style.display = 'none'
+    document.getElementById('analyzeTabs').style.display = 'block'
+    document.getElementById('analyzeContent').style.display = 'block'
+    renderResults()
+    switchTab('report')
+  }
+
+  const ck=await window.api.store.get('claude.apiKey')
+  if(ck)document.getElementById('claudeKey').placeholder='sk-ant-••••••• (저장됨)'
+  const gTts=await window.api.store.get('googleTts.apiKey')
+  if(gTts)document.getElementById('googleTtsKey').placeholder='AIzaSy-•••••••••• (저장됨)'
+  const ok2=await window.api.store.get('openai.apiKey')
+  if(ok2)document.getElementById('openaiKey').placeholder='sk-•••••••••• (저장됨)'
+  const gk2=await window.api.store.get('gemini.apiKey')
+  if(gk2)document.getElementById('geminiKey').placeholder='AIzaSy-•••••••••• (저장됨)'
+  const pk2=await window.api.store.get('pexels.apiKey')
+  if(pk2)document.getElementById('pexelsKey').placeholder='•••••••••••••••••••••••••••••• (저장됨)'
+
+  for(const[i,s]of[[0,'A'],[1,'B']]){
+    const tokens=await window.api.store.get('oauth.tokens'+s)
+    const cid=await window.api.store.get('oauth.clientId'+s)
+    const cs=await window.api.store.get('oauth.clientSecret'+s)
+    if(cid)document.getElementById('clientId'+s).value=cid
+    if(cs)document.getElementById('clientSecret'+s).value='••••••••'
+    if(tokens?.access_token){
+      CHANNELS[i].tokens=tokens;CHANNELS[i].connected=true
+      setChannelConnected(i,true)
+      // 채널 정보 로드
+      const chRes=await window.api.youtube.getChannel(tokens)
+      if(chRes.ok){CHANNELS[i].data=chRes.data}
+    }
+  }
+  updateDashStats();updateSidebarChannels()
+}
+init()
+</script>
+</body>
+</html>

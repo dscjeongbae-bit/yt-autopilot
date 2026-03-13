@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:;"/>
+<link rel="stylesheet" href="styles.css"/>
+<title>YT Autopilot v2.0</title>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ 사이드바 ══════════════════════════════ -->
+  <aside id="sidebar">
+    <div class="app-logo">
+      <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="28" height="28" rx="6" fill="#0ea5e9"/>
+        <polygon points="10,7 22,14 10,21" fill="white"/>
+      </svg>
+      <span class="logo-name">YT Autopilot</span>
+      <span class="version-badge">v2.0</span>
+    </div>
+
+    <!-- renderer.js가 동적으로 스텝 아이템을 채움 -->
+    <div style="padding:8px 10px;flex:1;overflow-y:auto">
+      <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;padding:4px 4px 8px">제작 단계</div>
+      <div id="stepNav"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn-secondary w-full" id="btnOpenSettings">⚙ 설정</button>
+    </div>
+  </aside>
+
+  <!-- ═══ 메인 콘텐츠 — renderer.js가 step-panel-N을 여기에 생성 ═══ -->
+  <main id="main" style="overflow-y:auto;position:relative;background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)">
+  </main>
+
+  <!-- ═══ 하단 바 ════════════════════════════════ -->
+  <div id="bottomBar">
+    <div id="progressBarWrap">
+      <div id="progressBarFill"></div>
+    </div>
+    <span id="statusText">준비 완료</span>
+    <button id="btnToggleLog">로그 ▲</button>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- renderer.js가 #logPanel, #settingsModal, #toastContainer 동적 생성 -->
+<script src="renderer.js"></script>
+</body>
+</html>
